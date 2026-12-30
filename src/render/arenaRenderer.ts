@@ -5,6 +5,7 @@ import { clamp } from '../sim/math';
 import type { ArenaSimulation } from '../sim/simulation';
 import type { RoboState } from '../sim/types';
 import { AssetLoader, type LoadedModels } from './assetLoader';
+import { extractArticulatedRig, RoboAnimator, type ArticulatedRig } from './roboAnimator';
 import { createArenaTextures, type ArenaTextures } from './textures';
 import { VfxSystem } from './vfxSystem';
 
@@ -12,6 +13,7 @@ interface RoboVisual {
   root: THREE.Group;
   modelHolder: THREE.Group;
   visualKey: string;
+  rig: ArticulatedRig;
   shadow: THREE.Mesh;
   ring: THREE.Mesh;
   shield: THREE.Mesh;
@@ -19,16 +21,6 @@ interface RoboVisual {
   muzzleFlashTimer: number;
   materials: THREE.MeshStandardMaterial[];
   baseEmissives: THREE.Color[];
-  parts: {
-    legL: THREE.Object3D | null;
-    legR: THREE.Object3D | null;
-    armR: THREE.Object3D | null;
-    gunMount: THREE.Object3D | null;
-    legLBaseY: number;
-    legRBaseY: number;
-    armRBaseZ: number;
-    gunBaseZ: number;
-  };
 }
 
 export class ArenaRenderer {
@@ -51,6 +43,7 @@ export class ArenaRenderer {
 
   private textures: ArenaTextures;
   private vfx: VfxSystem;
+  private animator = new RoboAnimator();
   private outerHoloRingInner: THREE.Mesh | null = null;
   private outerHoloRingOuter: THREE.Mesh | null = null;
   private lastRenderTimeMs = performance.now();
@@ -387,10 +380,7 @@ export class ArenaRenderer {
       }
     });
 
-    const legL = modelHolder.getObjectByName('leg_l') ?? null;
-    const legR = modelHolder.getObjectByName('leg_r') ?? null;
-    const armR = modelHolder.getObjectByName('arm_r') ?? null;
-    const gunMount = modelHolder.getObjectByName('gun_mount') ?? null;
+    const rig = extractArticulatedRig(modelHolder);
 
     // Ground identification ring
     const ringColor = robo.id === 0 ? RENDER.P1_RING_COLOR : RENDER.P2_RING_COLOR;
@@ -453,23 +443,14 @@ export class ArenaRenderer {
       root,
       modelHolder,
       visualKey,
+      rig,
       shadow,
       ring,
       shield,
       muzzleFlash,
       muzzleFlashTimer: 0,
       materials,
-      baseEmissives,
-      parts: {
-        legL,
-        legR,
-        armR,
-        gunMount,
-        legLBaseY: legL ? legL.position.y : 0,
-        legRBaseY: legR ? legR.position.y : 0,
-        armRBaseZ: armR ? armR.position.z : 0,
-        gunBaseZ: gunMount ? gunMount.position.z : 0
-      }
+      baseEmissives
     };
   }
 
@@ -500,11 +481,12 @@ export class ArenaRenderer {
 
     this.syncRobosForLoadout(sim);
 
-    this.updateRoboVisual(this.roboVisuals[0], sim.robos[0], sim.tickCount);
-    this.updateRoboVisual(this.roboVisuals[1], sim.robos[1], sim.tickCount);
+    const timeSec = nowMs * 0.001;
+    this.updateRoboVisual(this.roboVisuals[0], sim.robos[0], sim.robos[1], sim.tickCount, timeSec, renderDt);
+    this.updateRoboVisual(this.roboVisuals[1], sim.robos[1], sim.robos[0], sim.tickCount, timeSec, renderDt);
     this.syncGuns(sim);
-    this.syncBombs(sim, nowMs * 0.001);
-    this.syncPods(sim, nowMs * 0.001);
+    this.syncBombs(sim, timeSec);
+    this.syncPods(sim, timeSec);
     this.syncBlasts(sim);
     this.syncDashGhosts(sim);
     this.vfx.update(renderDt);
@@ -520,38 +502,24 @@ export class ArenaRenderer {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private updateRoboVisual(vis: RoboVisual | null, robo: RoboState, tickCount: number): void {
+  private updateRoboVisual(
+    vis: RoboVisual | null,
+    robo: RoboState,
+    opponent: RoboState,
+    tickCount: number,
+    timeSec: number,
+    dt: number
+  ): void {
     if (!vis) return;
 
     const body = BODIES[robo.loadout.body];
 
-    // Position & facing
-    const bob =
-      robo.grounded && robo.lifeState === 'active'
-        ? Math.abs(Math.sin(robo.moveCycle)) * RENDER.BOB_AMP
-        : 0;
-    vis.root.position.set(robo.pos.x, robo.pos.y + bob, robo.pos.z);
+    // Position & facing driven by deterministic 60 Hz simulation
+    vis.root.position.set(robo.pos.x, robo.pos.y, robo.pos.z);
     vis.root.rotation.set(0, robo.facingYaw, 0);
 
-    // Procedural posture: knockdown tumble, down lying flat, or active lean
-    if (robo.lifeState === 'knockdown') {
-      vis.modelHolder.position.set(0, 0.75, 0);
-      vis.modelHolder.rotation.set(-robo.knockdownSpin, 0, robo.knockdownSpin * 0.45);
-    } else if (robo.lifeState === 'down') {
-      vis.modelHolder.position.set(0, 0.28, 0);
-      vis.modelHolder.rotation.set(-Math.PI * 0.5, 0, 0);
-    } else {
-      vis.modelHolder.position.set(0, 0, 0);
-      vis.modelHolder.rotation.set(robo.tiltX, 0, robo.tiltZ);
-    }
-
-    // Procedural limb bob & gun recoil
-    const stride = robo.grounded && robo.lifeState === 'active' ? Math.sin(robo.moveCycle) * 0.08 : 0;
-    if (vis.parts.legL) vis.parts.legL.position.y = vis.parts.legLBaseY + Math.max(0, stride);
-    if (vis.parts.legR) vis.parts.legR.position.y = vis.parts.legRBaseY + Math.max(0, -stride);
-    const recoil = robo.recoilAmount * RENDER.RECOIL_DIST;
-    if (vis.parts.armR) vis.parts.armR.position.z = vis.parts.armRBaseZ - recoil;
-    if (vis.parts.gunMount) vis.parts.gunMount.position.z = vis.parts.gunBaseZ - recoil * 0.6;
+    // Articulated procedural animation on all body joints
+    this.animator.update(vis.rig, vis.modelHolder, robo, opponent.pos, timeSec, dt);
 
     // Muzzle flash
     if (vis.muzzleFlashTimer > 0) {

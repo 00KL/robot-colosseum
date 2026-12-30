@@ -14,6 +14,7 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - Gerador glTF 2.0 refatorado (`scripts/generate-models.mjs`) com hierarquia real de pivôs articulados (`root` → `pelvis` → `torso` → `head`/`visor`, `arm_l`, `arm_r`→`gun_mount`, `backpack`→`wing_l`/`wing_r`/`thruster_glow`, `leg_l`→`leg_mount_l`, `leg_r`→`leg_mount_r`) e materiais padronizados (`armor_primary`, `armor_secondary`, `frame_dark`, `visor_glow`, `accent_trim`).
 - 6 modelos `.glb` de Body (`body-shining`, `body-raider`, `body-vanisher`, `body-grappler`, `body-beauty`, `body-flyer`), 6 modelos acopláveis de Gun (`gun-basic`, `gun-gatling`, `gun-sniper`, `gun-spread`, `gun-flame`, `gun-wave`) e 6 modelos acopláveis de Legs (`legs-standard`, `legs-highjump`, `legs-formula`, `legs-feather`, `legs-stabilizer`, `legs-booster`) em `public/models/`.
 - 5 esquemas de pintura dinâmica (`PAINT_SCHEMES`: `factory`, `cobalt`, `crimson`, `emerald`, `solar`) e montagem 3D com cache e clonagem independente de materiais em `src/render/assetLoader.ts`.
+- Animador procedural articulado (`src/render/roboAnimator.ts`) com amortecimento exponencial suave: respiração em idle com *head-tracking* limitado a ±35°, corrida e *strafe* direcional com contra-balanço de pernas/braços/torso, salto/queda/compressão de aterrissagem, postura aerodinâmica de Air Dash com abertura de asas e pulso de `thruster_glow`, recuo articulado de armas e interpolação progressiva de *get-up* nos primeiros 18 frames do Rebirth.
 
 ## [0.1.0] - 2026-12-30
 
