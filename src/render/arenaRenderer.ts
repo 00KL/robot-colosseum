@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ARENA, CAMERA, COMBAT, PHYSICS, RENDER } from '../config/physics';
-import { BODIES, type BodyId } from '../config/parts';
+import { BODIES, type Loadout } from '../config/parts';
 import { clamp } from '../sim/math';
 import type { ArenaSimulation } from '../sim/simulation';
 import type { RoboState } from '../sim/types';
@@ -11,7 +11,7 @@ import { VfxSystem } from './vfxSystem';
 interface RoboVisual {
   root: THREE.Group;
   modelHolder: THREE.Group;
-  bodyId: BodyId;
+  visualKey: string;
   shadow: THREE.Mesh;
   ring: THREE.Mesh;
   shield: THREE.Mesh;
@@ -23,7 +23,7 @@ interface RoboVisual {
     legL: THREE.Object3D | null;
     legR: THREE.Object3D | null;
     armR: THREE.Object3D | null;
-    gunBarrel: THREE.Object3D | null;
+    gunMount: THREE.Object3D | null;
     legLBaseY: number;
     legRBaseY: number;
     armRBaseZ: number;
@@ -353,24 +353,29 @@ export class ArenaRenderer {
     }
   }
 
+  private getLoadoutVisualKey(loadout: Loadout): string {
+    return `${loadout.body}|${loadout.gun}|${loadout.legs}|${loadout.paint ?? 'factory'}`;
+  }
+
   public syncRobosForLoadout(sim: ArenaSimulation): void {
     for (let i = 0; i < 2; i++) {
       const robo = sim.robos[i];
       const existing = this.roboVisuals[i];
-      if (existing && existing.bodyId === robo.loadout.body) {
+      const key = this.getLoadoutVisualKey(robo.loadout);
+      if (existing && existing.visualKey === key) {
         continue;
       }
       if (existing) {
         this.scene.remove(existing.root);
         this.scene.remove(existing.shadow);
       }
-      this.roboVisuals[i] = this.createRoboVisual(robo);
+      this.roboVisuals[i] = this.createRoboVisual(robo, key);
     }
   }
 
-  private createRoboVisual(robo: RoboState): RoboVisual {
+  private createRoboVisual(robo: RoboState, visualKey: string): RoboVisual {
     const root = new THREE.Group();
-    const modelHolder = this.assets.cloneWithUniqueMaterials(this.models.bodies[robo.loadout.body]);
+    const modelHolder = this.assets.assembleRoboModel(this.models, robo.loadout);
     root.add(modelHolder);
 
     const materials: THREE.MeshStandardMaterial[] = [];
@@ -385,7 +390,7 @@ export class ArenaRenderer {
     const legL = modelHolder.getObjectByName('leg_l') ?? null;
     const legR = modelHolder.getObjectByName('leg_r') ?? null;
     const armR = modelHolder.getObjectByName('arm_r') ?? null;
-    const gunBarrel = modelHolder.getObjectByName('gun_barrel') ?? null;
+    const gunMount = modelHolder.getObjectByName('gun_mount') ?? null;
 
     // Ground identification ring
     const ringColor = robo.id === 0 ? RENDER.P1_RING_COLOR : RENDER.P2_RING_COLOR;
@@ -447,7 +452,7 @@ export class ArenaRenderer {
     return {
       root,
       modelHolder,
-      bodyId: robo.loadout.body,
+      visualKey,
       shadow,
       ring,
       shield,
@@ -459,11 +464,11 @@ export class ArenaRenderer {
         legL,
         legR,
         armR,
-        gunBarrel,
+        gunMount,
         legLBaseY: legL ? legL.position.y : 0,
         legRBaseY: legR ? legR.position.y : 0,
         armRBaseZ: armR ? armR.position.z : 0,
-        gunBaseZ: gunBarrel ? gunBarrel.position.z : 0
+        gunBaseZ: gunMount ? gunMount.position.z : 0
       }
     };
   }
@@ -546,7 +551,7 @@ export class ArenaRenderer {
     if (vis.parts.legR) vis.parts.legR.position.y = vis.parts.legRBaseY + Math.max(0, -stride);
     const recoil = robo.recoilAmount * RENDER.RECOIL_DIST;
     if (vis.parts.armR) vis.parts.armR.position.z = vis.parts.armRBaseZ - recoil;
-    if (vis.parts.gunBarrel) vis.parts.gunBarrel.position.z = vis.parts.gunBaseZ - recoil * 1.2;
+    if (vis.parts.gunMount) vis.parts.gunMount.position.z = vis.parts.gunBaseZ - recoil * 0.6;
 
     // Muzzle flash
     if (vis.muzzleFlashTimer > 0) {

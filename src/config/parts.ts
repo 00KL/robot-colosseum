@@ -3,7 +3,122 @@ export type GunId = 'basic' | 'gatling' | 'sniper';
 export type BombId = 'standard' | 'gemini' | 'freeze';
 export type PodId = 'seeker' | 'spider' | 'satellite';
 export type LegsId = 'standard' | 'highjump' | 'formula';
+export type PaintSchemeId = 'factory' | 'cobalt' | 'crimson' | 'emerald' | 'solar';
 export type CpuPresetId = 'balanced' | 'rusher' | 'sniper';
+
+export interface PaintScheme {
+  id: PaintSchemeId;
+  name: string;
+  description: string;
+  swatchPrimary: string;
+  swatchAccent: string;
+  override: {
+    armor_primary: number;
+    armor_secondary: number;
+    frame_dark: number;
+    visor_glow: number;
+    visor_emissive: number;
+    accent_trim: number;
+  } | null;
+}
+
+export const BODY_MODEL_FILES: Record<string, string> = {
+  shining: '/models/body-shining.glb',
+  raider: '/models/body-raider.glb',
+  vanisher: '/models/body-vanisher.glb',
+  grappler: '/models/body-grappler.glb',
+  beauty: '/models/body-beauty.glb',
+  flyer: '/models/body-flyer.glb'
+};
+
+export const GUN_MODEL_FILES: Record<string, string> = {
+  basic: '/models/gun-basic.glb',
+  gatling: '/models/gun-gatling.glb',
+  sniper: '/models/gun-sniper.glb',
+  spread: '/models/gun-spread.glb',
+  flame: '/models/gun-flame.glb',
+  wave: '/models/gun-wave.glb'
+};
+
+export const LEGS_MODEL_FILES: Record<string, string> = {
+  standard: '/models/legs-standard.glb',
+  highjump: '/models/legs-highjump.glb',
+  formula: '/models/legs-formula.glb',
+  feather: '/models/legs-feather.glb',
+  stabilizer: '/models/legs-stabilizer.glb',
+  booster: '/models/legs-booster.glb'
+};
+
+export const PAINT_SCHEMES: Record<PaintSchemeId, PaintScheme> = {
+  factory: {
+    id: 'factory',
+    name: 'Factory Original',
+    description: 'Esquema de pintura original de fábrica de cada chassi.',
+    swatchPrimary: '#60a5fa',
+    swatchAccent: '#f8fafc',
+    override: null
+  },
+  cobalt: {
+    id: 'cobalt',
+    name: 'Cobalt & White',
+    description: 'Blindagem Azul Cobalto com placas brancas e visor ciano.',
+    swatchPrimary: '#2563eb',
+    swatchAccent: '#f1f5f9',
+    override: {
+      armor_primary: 0x2563eb,
+      armor_secondary: 0xf1f5f9,
+      frame_dark: 0x1e293b,
+      visor_glow: 0x38bdf8,
+      visor_emissive: 0x0ea5e9,
+      accent_trim: 0x60a5fa
+    }
+  },
+  crimson: {
+    id: 'crimson',
+    name: 'Crimson & Obsidian',
+    description: 'Armadura Carmesim agressiva combinada com chassi Obsidiana.',
+    swatchPrimary: '#dc2626',
+    swatchAccent: '#18181b',
+    override: {
+      armor_primary: 0xdc2626,
+      armor_secondary: 0x22202b,
+      frame_dark: 0x11131a,
+      visor_glow: 0xfb7185,
+      visor_emissive: 0xf43f5e,
+      accent_trim: 0xf97316
+    }
+  },
+  emerald: {
+    id: 'emerald',
+    name: 'Emerald & Titanium',
+    description: 'Acabamento Esmeralda metálico com placas em Titânio escovado.',
+    swatchPrimary: '#10b981',
+    swatchAccent: '#cbd5e1',
+    override: {
+      armor_primary: 0x10b981,
+      armor_secondary: 0xcbd5e1,
+      frame_dark: 0x1f2937,
+      visor_glow: 0x4ade80,
+      visor_emissive: 0x22c55e,
+      accent_trim: 0xfacc15
+    }
+  },
+  solar: {
+    id: 'solar',
+    name: 'Solar Gold & Graphite',
+    description: 'Chassi Dourado Solar de campeonato sobre estrutura Grafite.',
+    swatchPrimary: '#eab308',
+    swatchAccent: '#334155',
+    override: {
+      armor_primary: 0xeab308,
+      armor_secondary: 0x334155,
+      frame_dark: 0x0f172a,
+      visor_glow: 0x38bdf8,
+      visor_emissive: 0x0284c7,
+      accent_trim: 0xfef08a
+    }
+  }
+};
 
 export interface BodyPart {
   id: BodyId;
@@ -128,6 +243,7 @@ export interface Loadout {
   bomb: BombId;
   pod: PodId;
   legs: LegsId;
+  paint?: PaintSchemeId;
 }
 
 export interface CpuPreset {
@@ -548,7 +664,8 @@ export const DEFAULT_P1_LOADOUT: Loadout = {
   gun: 'basic',
   bomb: 'standard',
   pod: 'seeker',
-  legs: 'standard'
+  legs: 'standard',
+  paint: 'factory'
 };
 
 export const DEFAULT_CPU_PRESET: CpuPresetId = 'balanced';

@@ -11,6 +11,9 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - Diorama completo do Holosseum com pedestal estrutural chanfrado, 4 pilares luminosos externos, 2 anéis holográficos gigantes contra-rotativos e iluminação de 3 pontos (Key + Fill ciano + Rim traseiro).
 - Sistema de VFX leve com *object pooling* (`src/render/vfxSystem.ts`: 192 partículas instanciadas + 24 anéis de onda recicláveis) acionado por eventos em `SimFrameEvents` (`hit`, `blast`, `jump`, `dash`, `rebirth`, `land`) mantendo `src/sim/` desacoplado de Three.js.
 - Leitura tática de combate: trilhas luminosas nos projéteis de Gun e arco das Bombs, além de anéis indicadores de perigo pulsantes no piso sob Bombs em voo e Pods ativos.
+- Gerador glTF 2.0 refatorado (`scripts/generate-models.mjs`) com hierarquia real de pivôs articulados (`root` → `pelvis` → `torso` → `head`/`visor`, `arm_l`, `arm_r`→`gun_mount`, `backpack`→`wing_l`/`wing_r`/`thruster_glow`, `leg_l`→`leg_mount_l`, `leg_r`→`leg_mount_r`) e materiais padronizados (`armor_primary`, `armor_secondary`, `frame_dark`, `visor_glow`, `accent_trim`).
+- 6 modelos `.glb` de Body (`body-shining`, `body-raider`, `body-vanisher`, `body-grappler`, `body-beauty`, `body-flyer`), 6 modelos acopláveis de Gun (`gun-basic`, `gun-gatling`, `gun-sniper`, `gun-spread`, `gun-flame`, `gun-wave`) e 6 modelos acopláveis de Legs (`legs-standard`, `legs-highjump`, `legs-formula`, `legs-feather`, `legs-stabilizer`, `legs-booster`) em `public/models/`.
+- 5 esquemas de pintura dinâmica (`PAINT_SCHEMES`: `factory`, `cobalt`, `crimson`, `emerald`, `solar`) e montagem 3D com cache e clonagem independente de materiais em `src/render/assetLoader.ts`.
 
 ## [0.1.0] - 2026-12-30
 
