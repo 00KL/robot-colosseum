@@ -6,6 +6,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added
+- **Modelos High-Poly (>3× polígonos) e Capacetes Esculpidos** em `scripts/generate-models.mjs`: placas chanfradas 3D octogonais (`makeBeveledBoxGeometry`), cúpulas cranianas curvas (`makeDomeGeometry`) para os 6 capacetes (olhos duplos Gundam / visores curvos, fendas faciais, *ear pods*, câmeras de testa e V-fins/antenas detalhadas) e 6 novas sub-articulações (`forearm_l`, `forearm_r`, `knee_l`, `knee_r`, `skirt_fl`, `skirt_fr`).
+- **Animação Natural Aprimorada** em `src/render/roboAnimator.ts`: dobra real de joelhos na corrida/salto/aterrissagem, saias frontais articuladas acompanhando a coxa, balanço de cotovelo/ombro e postura expressiva de mira + recuo articulado de ombro/cotovelo/tronco ao atirar.
+- **PBR Real com Normal Maps Sobel + Reflexos Metálicos IBL (`PMREMGenerator`):** novas texturas Nano Banana (`mecha-armor-panel.jpg`, `arena-orbital-floor.jpg`, `lightning-arc-sprite.jpg`), geração automática de *Normal Maps* tangentes em `src/render/textures.ts` e mapa de reflexão de estúdio aplicado à arena e à Garagem 3D.
+- **Tiros Elétricos Animados:** projéteis de Gun com 2 arcos elétricos 3D crepitantes em tempo real, sprite aditivo de raios giratório, anéis de choque rotativos, *muzzle flash* duplo com raios + anel de disparo e faíscas contínuas em voo no *pool* de partículas.
+- Documento [ROADMAP.md](ROADMAP.md) registrando a ideia futura do **Narrador Holográfico** em sprite 2D posicionado em canto seguro do HUD.
+
 ## [0.3.0] - 2026-12-30 — "G-FRAME PROTOCOL"
 
 ### Added

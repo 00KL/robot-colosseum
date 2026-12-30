@@ -17,7 +17,11 @@ import type { RoboState } from '../sim/types';
 import { AssetLoader, type LoadedModels } from './assetLoader';
 import { GarageStage } from './garageStage';
 import { extractArticulatedRig, RoboAnimator, type ArticulatedRig } from './roboAnimator';
-import { createArenaTextures, type ArenaTextures } from './textures';
+import {
+  createArenaTextures,
+  createStudioEnvironmentMap,
+  type ArenaTextures
+} from './textures';
 import { VfxSystem } from './vfxSystem';
 
 interface RoboVisual {
@@ -29,9 +33,18 @@ interface RoboVisual {
   ring: THREE.Mesh;
   shield: THREE.Mesh;
   muzzleFlash: THREE.Sprite;
+  muzzleLightning: THREE.Sprite;
   muzzleFlashTimer: number;
   materials: THREE.MeshStandardMaterial[];
   baseEmissives: THREE.Color[];
+}
+
+interface GunVisualEntry {
+  group: THREE.Group;
+  arcLines: THREE.Line[];
+  lightningSprite: THREE.Sprite;
+  flareSprite: THREE.Sprite;
+  spinRings: THREE.Mesh[];
 }
 
 export class ArenaRenderer {
@@ -51,7 +64,7 @@ export class ArenaRenderer {
   private outerHoloRingInner: THREE.Mesh | null = null;
   private outerHoloRingOuter: THREE.Mesh | null = null;
 
-  private gunMeshes = new Map<number, THREE.Group>();
+  private gunMeshes = new Map<number, GunVisualEntry>();
   private bombMeshes = new Map<
     number,
     { mesh: THREE.Mesh; shadow: THREE.Mesh; dangerRing: THREE.Mesh; trailBeads: THREE.Mesh[] }
@@ -133,10 +146,27 @@ export class ArenaRenderer {
     this.textures = createArenaTextures();
     this.assets.setSurfaceTextures({
       mechaArmorMap: this.textures.mechaArmorMap,
-      weaponMetalMap: this.textures.weaponMetalMap
+      mechaArmorNormalMap: this.textures.mechaArmorNormalMap,
+      weaponMetalMap: this.textures.weaponMetalMap,
+      weaponMetalNormalMap: this.textures.weaponMetalNormalMap
     });
-    this.vfx = new VfxSystem(this.scene, this.textures.beamFlareMap);
-    this.garage = new GarageStage(canvas, assets, models, this.textures.colonySkyboxMap);
+
+    // Studio/colony PMREM IBL reflection map for realistic metallic specular highlights
+    const envMap = createStudioEnvironmentMap(this.renderer);
+    this.scene.environment = envMap;
+
+    this.vfx = new VfxSystem(
+      this.scene,
+      this.textures.beamFlareMap,
+      this.textures.lightningArcMap
+    );
+    this.garage = new GarageStage(
+      canvas,
+      assets,
+      models,
+      this.textures.colonySkyboxMap,
+      envMap
+    );
 
     this.buildLights();
     this.buildSkyDome();
@@ -241,11 +271,21 @@ export class ArenaRenderer {
           ? this.textures.urbanFloorMap
           : this.textures.holosseumFloorMap;
 
+    const floorNormal =
+      arenaId === 'orbital'
+        ? this.textures.orbitalFloorNormalMap
+        : arenaId === 'urban'
+          ? this.textures.urbanFloorNormalMap
+          : null;
+
     const floorMat = new THREE.MeshStandardMaterial({
       color: preset.floorTint,
       map: floorMap,
-      roughness: arenaId === 'urban' ? 0.72 : RENDER.FLOOR_ROUGHNESS,
-      metalness: arenaId === 'urban' ? 0.18 : RENDER.FLOOR_METALNESS
+      normalMap: floorNormal,
+      normalScale: new THREE.Vector2(RENDER.FLOOR_NORMAL_SCALE, RENDER.FLOOR_NORMAL_SCALE),
+      roughness: arenaId === 'urban' ? 0.68 : 0.44,
+      metalness: arenaId === 'urban' ? 0.22 : 0.42,
+      envMapIntensity: RENDER.ENV_MAP_INTENSITY * 0.85
     });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.5, depth), floorMat);
     floor.position.set(0, -0.25, 0);
@@ -652,7 +692,7 @@ export class ArenaRenderer {
     shield.visible = false;
     root.add(shield);
 
-    // Realistic Gundam beam muzzle flare sprite attached right at the gun barrel tip
+    // Realistic Gundam dual-layer beam + crackling electric muzzle flash attached at gun barrel tip
     const gunSpec = GUNS[robo.loadout.gun];
     const muzzleFlash = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -666,18 +706,32 @@ export class ArenaRenderer {
     );
     muzzleFlash.visible = false;
 
+    const muzzleLightning = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.textures.lightningArcMap,
+        color: gunSpec.color,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    muzzleLightning.visible = false;
+
     const gunMount = modelHolder.getObjectByName('gun_mount');
     if (gunMount) {
       const tipZ = robo.loadout.gun === 'sniper' ? 1.32 : robo.loadout.gun === 'basic' ? 0.96 : 0.82;
       muzzleFlash.position.set(0, 0.04, tipZ);
-      gunMount.add(muzzleFlash);
+      muzzleLightning.position.set(0, 0.04, tipZ + 0.05);
+      gunMount.add(muzzleFlash, muzzleLightning);
     } else {
       muzzleFlash.position.set(
         COMBAT.MUZZLE_OFFSET_RIGHT,
         COMBAT.MUZZLE_OFFSET_Y,
         COMBAT.MUZZLE_OFFSET_FORWARD + 0.35
       );
-      root.add(muzzleFlash);
+      muzzleLightning.position.copy(muzzleFlash.position);
+      root.add(muzzleFlash, muzzleLightning);
     }
 
     this.scene.add(root);
@@ -691,6 +745,7 @@ export class ArenaRenderer {
       ring,
       shield,
       muzzleFlash,
+      muzzleLightning,
       muzzleFlashTimer: 0,
       materials,
       baseEmissives
@@ -703,7 +758,13 @@ export class ArenaRenderer {
     }
     for (const owner of sim.events.muzzleFlashOwner) {
       const vis = this.roboVisuals[owner];
-      if (vis) vis.muzzleFlashTimer = 4;
+      if (vis) {
+        vis.muzzleFlashTimer = 5;
+        const worldTip = new THREE.Vector3();
+        vis.muzzleFlash.getWorldPosition(worldTip);
+        const gunColor = GUNS[sim.robos[owner].loadout.gun].color;
+        this.vfx.emitMuzzleBurst(worldTip.x, worldTip.y, worldTip.z, gunColor);
+      }
     }
     for (const ev of sim.events.vfx) {
       this.vfx.emit(ev);
@@ -792,15 +853,22 @@ export class ArenaRenderer {
 
     this.animator.update(vis.rig, vis.modelHolder, robo, opponent.pos, timeSec, dt);
 
-    // Additive Gundam beam muzzle flash flare
+    // Additive Gundam beam + crackling lightning muzzle flash flare
     if (vis.muzzleFlashTimer > 0) {
       vis.muzzleFlashTimer--;
       vis.muzzleFlash.visible = true;
-      const s = RENDER.MUZZLE_FLARE_SCALE * (0.55 + vis.muzzleFlashTimer * 0.22);
+      vis.muzzleLightning.visible = true;
+      const s = RENDER.MUZZLE_FLARE_SCALE * (0.55 + vis.muzzleFlashTimer * 0.24);
       vis.muzzleFlash.scale.set(s, s, 1);
-      (vis.muzzleFlash.material as THREE.SpriteMaterial).opacity = Math.min(1, vis.muzzleFlashTimer * 0.34);
+      vis.muzzleLightning.scale.set(s * 1.25, s * 1.25, 1);
+      const flashAlpha = Math.min(1, vis.muzzleFlashTimer * 0.28);
+      (vis.muzzleFlash.material as THREE.SpriteMaterial).opacity = flashAlpha;
+      const lMat = vis.muzzleLightning.material as THREE.SpriteMaterial;
+      lMat.opacity = flashAlpha;
+      lMat.rotation = Math.random() * Math.PI * 2;
     } else {
       vis.muzzleFlash.visible = false;
+      vis.muzzleLightning.visible = false;
     }
 
     // Rebirth shield & blink
@@ -863,14 +931,55 @@ export class ArenaRenderer {
     return ARENA.FLOOR_Y;
   }
 
+  private createElectricArcLine(colorHex: number): THREE.Line {
+    const segs = RENDER.ELECTRIC_ARC_SEGMENTS;
+    const positions = new Float32Array((segs + 1) * 3);
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.LineBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    return new THREE.Line(geom, mat);
+  }
+
+  private updateElectricArcLine(
+    line: THREE.Line,
+    phase: number,
+    length: number,
+    radius: number
+  ): void {
+    const attr = line.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    const segs = RENDER.ELECTRIC_ARC_SEGMENTS;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const z = 0.45 - t * length;
+      const env = Math.sin(t * Math.PI);
+      const angle = phase + t * Math.PI * 3.4 + (Math.random() - 0.5) * 1.1;
+      const r = radius * env * (0.55 + Math.random() * 0.75);
+      arr[i * 3] = Math.cos(angle) * r;
+      arr[i * 3 + 1] = Math.sin(angle) * r;
+      arr[i * 3 + 2] = z;
+    }
+    attr.needsUpdate = true;
+  }
+
   private syncGuns(sim: ArenaSimulation): void {
     const activeIds = new Set<number>();
+    const nowSec = performance.now() * 0.001;
+
     for (const g of sim.guns) {
       activeIds.add(g.id);
-      let group = this.gunMeshes.get(g.id);
-      if (!group) {
-        group = new THREE.Group();
-        const isSniper = g.instantKnockdown && g.speed >= 30;
+      let entry = this.gunMeshes.get(g.id);
+      const isSniper = g.instantKnockdown && g.speed >= 30;
+
+      if (!entry) {
+        const group = new THREE.Group();
+        const spinRings: THREE.Mesh[] = [];
 
         if (g.kind === 'wave') {
           const ringOuter = new THREE.Mesh(
@@ -878,17 +987,25 @@ export class ArenaRenderer {
             new THREE.MeshBasicMaterial({
               color: g.color,
               transparent: true,
-              opacity: 0.85,
+              opacity: 0.88,
               blending: THREE.AdditiveBlending,
               depthWrite: false
             })
           );
-          const ringInner = new THREE.Mesh(
+          const ringMid = new THREE.Mesh(
             this.gunWaveGeom,
-            new THREE.MeshBasicMaterial({ color: 0xffffff })
+            new THREE.MeshBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.9,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
           );
-          ringInner.scale.setScalar(0.55);
-          group.add(ringOuter, ringInner);
+          ringMid.scale.setScalar(0.68);
+          ringMid.rotation.x = Math.PI * 0.35;
+          group.add(ringOuter, ringMid);
+          spinRings.push(ringOuter, ringMid);
         } else if (g.kind === 'flame') {
           const core = new THREE.Mesh(
             this.gunFlameGeom,
@@ -900,14 +1017,15 @@ export class ArenaRenderer {
             new THREE.MeshBasicMaterial({
               color: g.color,
               transparent: true,
-              opacity: 0.78,
+              opacity: 0.82,
               blending: THREE.AdditiveBlending,
               depthWrite: false
             })
           );
           group.add(core, aura);
+          spinRings.push(aura);
         } else {
-          // Gundam multi-layer incandescent beam rifle / railgun lance
+          // Multi-layer incandescent Gundam beam bolt + plasma sleeve
           const core = new THREE.Mesh(
             this.beamCoreGeom,
             new THREE.MeshBasicMaterial({ color: 0xffffff })
@@ -917,29 +1035,30 @@ export class ArenaRenderer {
             new THREE.MeshBasicMaterial({
               color: g.color,
               transparent: true,
-              opacity: 0.72,
+              opacity: 0.76,
               blending: THREE.AdditiveBlending,
               depthWrite: false
             })
           );
           group.add(core, aura);
 
-          if (isSniper) {
-            const shock1 = new THREE.Mesh(
+          // Spinning acceleration shock rings along the beam
+          const ringCount = isSniper ? 3 : 1;
+          for (let r = 0; r < ringCount; r++) {
+            const shock = new THREE.Mesh(
               this.sniperRingGeom,
               new THREE.MeshBasicMaterial({
-                color: g.color,
+                color: r === 0 ? 0xffffff : g.color,
                 transparent: true,
-                opacity: 0.7,
+                opacity: 0.72,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
               })
             );
-            shock1.position.z = -0.35;
-            const shock2 = shock1.clone();
-            shock2.position.z = -0.95;
-            shock2.scale.setScalar(1.35);
-            group.add(shock1, shock2);
+            shock.position.z = -0.2 - r * 0.45;
+            shock.scale.setScalar(isSniper ? 0.9 + r * 0.32 : 0.72);
+            group.add(shock);
+            spinRings.push(shock);
           }
         }
 
@@ -958,41 +1077,108 @@ export class ArenaRenderer {
         trail.position.z = -RENDER.GUN_TRAIL_LENGTH * 0.52;
         group.add(trail);
 
-        // Additive Nano Banana star flare locked to beam head
-        const flare = new THREE.Sprite(
+        // 2 crackling 3D electric lightning filament arcs spiraling around every shot!
+        const arcA = this.createElectricArcLine(0xffffff);
+        const arcB = this.createElectricArcLine(g.color);
+        group.add(arcA, arcB);
+
+        // Spinning Nano Banana electric plasma lightning burst sprite
+        const lightningSprite = new THREE.Sprite(
           new THREE.SpriteMaterial({
-            map: this.textures.beamFlareMap,
+            map: this.textures.lightningArcMap,
             color: g.color,
             transparent: true,
-            opacity: 0.9,
+            opacity: 0.88,
             blending: THREE.AdditiveBlending,
             depthWrite: false
           })
         );
-        flare.position.z = 0.25;
-        flare.scale.set(RENDER.BEAM_FLARE_SCALE, RENDER.BEAM_FLARE_SCALE, 1);
-        group.add(flare);
+        lightningSprite.position.z = 0.08;
+        lightningSprite.scale.set(RENDER.LIGHTNING_SPRITE_SCALE, RENDER.LIGHTNING_SPRITE_SCALE, 1);
+        group.add(lightningSprite);
+
+        // Additive Nano Banana star flare at beam head
+        const flareSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.textures.beamFlareMap,
+            color: g.color,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        flareSprite.position.z = 0.28;
+        flareSprite.scale.set(RENDER.BEAM_FLARE_SCALE, RENDER.BEAM_FLARE_SCALE, 1);
+        group.add(flareSprite);
 
         this.scene.add(group);
-        this.gunMeshes.set(g.id, group);
+        entry = {
+          group,
+          arcLines: [arcA, arcB],
+          lightningSprite,
+          flareSprite,
+          spinRings
+        };
+        this.gunMeshes.set(g.id, entry);
       }
 
-      group.position.set(g.pos.x, g.pos.y, g.pos.z);
-      group.lookAt(g.pos.x + g.vel.x, g.pos.y + g.vel.y, g.pos.z + g.vel.z);
-      const isSniper = g.instantKnockdown && g.speed >= 30;
+      entry.group.position.set(g.pos.x, g.pos.y, g.pos.z);
+      entry.group.lookAt(g.pos.x + g.vel.x, g.pos.y + g.vel.y, g.pos.z + g.vel.z);
       const scale = g.radius / 0.2;
-      group.scale.set(
+      entry.group.scale.set(
         scale,
         scale,
-        isSniper ? scale * RENDER.SNIPER_BEAM_SCALE_Z : scale * 1.45
+        isSniper ? scale * RENDER.SNIPER_BEAM_SCALE_Z : scale * 1.48
       );
+
+      // Animate crackling 3D electric arcs & spinning plasma rings every frame!
+      const arcLen = isSniper ? 2.2 : 1.75;
+      const arcRad = g.kind === 'wave' ? RENDER.ELECTRIC_ARC_RADIUS * 1.45 : RENDER.ELECTRIC_ARC_RADIUS;
+      this.updateElectricArcLine(entry.arcLines[0], nowSec * 24 + g.id, arcLen, arcRad);
+      this.updateElectricArcLine(entry.arcLines[1], -nowSec * 29 + g.id * 1.7, arcLen, arcRad * 1.15);
+
+      const lMat = entry.lightningSprite.material as THREE.SpriteMaterial;
+      lMat.rotation = nowSec * 14 + g.id;
+      const pulse = 0.85 + 0.3 * Math.sin(nowSec * 42 + g.id * 3);
+      entry.lightningSprite.scale.set(
+        RENDER.LIGHTNING_SPRITE_SCALE * pulse,
+        RENDER.LIGHTNING_SPRITE_SCALE * pulse,
+        1
+      );
+      entry.flareSprite.scale.set(
+        RENDER.BEAM_FLARE_SCALE * (0.9 + 0.2 * pulse),
+        RENDER.BEAM_FLARE_SCALE * (0.9 + 0.2 * pulse),
+        1
+      );
+
+      for (let r = 0; r < entry.spinRings.length; r++) {
+        entry.spinRings[r].rotation.z += (r % 2 === 0 ? 0.24 : -0.2);
+      }
+
+      // Shed live glowing electric/plasma sparks into the arena behind flying shots
+      if ((sim.tickCount + g.id) % RENDER.PROJECTILE_SPARK_INTERVAL === 0) {
+        this.vfx.emitTrailSpark(
+          g.pos.x,
+          g.pos.y,
+          g.pos.z,
+          -g.vel.x,
+          -g.vel.y,
+          -g.vel.z,
+          g.color,
+          g.kind === 'flame' ? 0.14 : 0.085
+        );
+      }
     }
 
-    for (const [id, group] of this.gunMeshes) {
+    for (const [id, entry] of this.gunMeshes) {
       if (!activeIds.has(id)) {
-        this.scene.remove(group);
-        group.traverse((obj) => {
+        this.scene.remove(entry.group);
+        entry.group.traverse((obj) => {
           if (obj instanceof THREE.Mesh || obj instanceof THREE.Sprite) {
+            (obj.material as THREE.Material).dispose();
+          } else if (obj instanceof THREE.Line) {
+            obj.geometry.dispose();
             (obj.material as THREE.Material).dispose();
           }
         });

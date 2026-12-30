@@ -57,11 +57,19 @@ export class VfxSystem {
 
   private flares: PooledFlare[] = [];
   private flareCursor = 0;
+  private beamFlareTex: THREE.Texture | null = null;
+  private lightningArcTex: THREE.Texture | null = null;
 
   private dummy = new THREE.Object3D();
   private tmpColor = new THREE.Color();
 
-  constructor(scene: THREE.Scene, beamFlareMap?: THREE.Texture) {
+  constructor(
+    scene: THREE.Scene,
+    beamFlareMap?: THREE.Texture,
+    lightningArcMap?: THREE.Texture
+  ) {
+    this.beamFlareTex = beamFlareMap ?? null;
+    this.lightningArcTex = lightningArcMap ?? null;
     // 1. Pre-allocated instanced geometric particle pool
     const particleGeom = new THREE.OctahedronGeometry(0.5, 0);
     const particleMat = new THREE.MeshBasicMaterial({
@@ -140,10 +148,10 @@ export class VfxSystem {
       });
     }
 
-    // 3. Pre-allocated additive flare sprites (Gundam beam impacts, thruster bursts & explosions)
+    // 3. Pre-allocated additive flare & electric arc sprites
     for (let i = 0; i < VFX.FLARE_POOL_SIZE; i++) {
       const material = new THREE.SpriteMaterial({
-        map: beamFlareMap ?? null,
+        map: this.beamFlareTex,
         color: 0xffffff,
         transparent: true,
         opacity: 0,
@@ -262,6 +270,53 @@ export class VfxSystem {
     }
   }
 
+  /**
+   * Emits a lightweight live spark / plasma ember from an in-flight beam projectile
+   * using the pre-allocated particle pool (zero allocation).
+   */
+  public emitTrailSpark(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    colorHex: number,
+    scale = 0.085
+  ): void {
+    this.spawnParticle(
+      x + (Math.random() - 0.5) * 0.18,
+      y + (Math.random() - 0.5) * 0.18,
+      z + (Math.random() - 0.5) * 0.18,
+      vx * 0.18 + (Math.random() - 0.5) * 3.4,
+      vy * 0.18 + (Math.random() - 0.5) * 3.4,
+      vz * 0.18 + (Math.random() - 0.5) * 3.4,
+      0.16 + Math.random() * 0.12,
+      scale * (0.75 + Math.random() * 0.6),
+      0.15,
+      colorHex
+    );
+  }
+
+  public emitMuzzleBurst(x: number, y: number, z: number, colorHex: number): void {
+    this.spawnFlare(x, y, z, 0.8, 2.2, 0.14, colorHex, true);
+    this.spawnRing(x, Math.max(0.08, y * 0.4), z, 0.18, 1.05, 0.16, colorHex, 0.1);
+    for (let i = 0; i < 4; i++) {
+      this.spawnParticle(
+        x,
+        y,
+        z,
+        (Math.random() - 0.5) * 6.5,
+        (Math.random() - 0.3) * 5.0,
+        (Math.random() - 0.5) * 6.5,
+        0.16,
+        0.09,
+        0.2,
+        colorHex
+      );
+    }
+  }
+
   private emitHit(event: VfxEvent): void {
     const color = event.isFreeze ? VFX.HIT_FREEZE_COLOR : event.color;
     const count = Math.round(VFX.HIT_PARTICLE_COUNT * event.scale);
@@ -297,9 +352,10 @@ export class VfxSystem {
       event.pos.y,
       event.pos.z,
       0.95 * event.scale,
-      2.4 * event.scale,
+      2.6 * event.scale,
       VFX.FLARE_DEFAULT_LIFE,
-      color
+      color,
+      true
     );
   }
 
@@ -566,7 +622,8 @@ export class VfxSystem {
     startScale: number,
     endScale: number,
     life: number,
-    colorHex: number
+    colorHex: number,
+    useLightning = false
   ): void {
     const idx = this.flareCursor;
     this.flareCursor = (this.flareCursor + 1) % this.flares.length;
@@ -576,6 +633,8 @@ export class VfxSystem {
     f.life = life;
     f.startScale = startScale;
     f.endScale = endScale;
+    f.material.map = useLightning && this.lightningArcTex ? this.lightningArcTex : this.beamFlareTex;
+    f.material.rotation = Math.random() * Math.PI * 2;
     f.material.color.setHex(colorHex);
     f.material.opacity = 1.0;
     f.sprite.position.set(x, y, z);

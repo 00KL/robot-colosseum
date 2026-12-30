@@ -20,7 +20,9 @@ export interface LoadedModels {
 
 export interface SurfaceTextureSet {
   mechaArmorMap?: THREE.Texture;
+  mechaArmorNormalMap?: THREE.Texture;
   weaponMetalMap?: THREE.Texture;
+  weaponMetalNormalMap?: THREE.Texture;
 }
 
 const STANDARD_MATERIAL_SLOTS = [
@@ -130,7 +132,9 @@ export class AssetLoader {
 
   private applySurfaceDetailMaps(root: THREE.Object3D): void {
     const armorMap = this.surfaceTextures.mechaArmorMap;
+    const armorNormal = this.surfaceTextures.mechaArmorNormalMap;
     const weaponMap = this.surfaceTextures.weaponMetalMap;
+    const weaponNormal = this.surfaceTextures.weaponMetalNormalMap;
 
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshStandardMaterial)) {
@@ -138,21 +142,34 @@ export class AssetLoader {
       }
       const mat = obj.material;
       const slot = mat.name;
+      mat.envMapIntensity = RENDER.ENV_MAP_INTENSITY;
 
       if ((slot === 'armor_primary' || slot === 'armor_secondary') && armorMap) {
         mat.map = armorMap;
-        mat.bumpMap = armorMap;
-        mat.bumpScale = RENDER.ARMOR_BUMP_SCALE;
+        if (armorNormal) {
+          mat.normalMap = armorNormal;
+          mat.normalScale.set(RENDER.ARMOR_NORMAL_SCALE, RENDER.ARMOR_NORMAL_SCALE);
+        }
+        mat.roughness = slot === 'armor_primary' ? 0.3 : 0.34;
+        mat.metalness = slot === 'armor_primary' ? 0.62 : 0.38;
         mat.needsUpdate = true;
       } else if (slot === 'frame_dark' && weaponMap) {
         mat.map = weaponMap;
-        mat.bumpMap = weaponMap;
-        mat.bumpScale = RENDER.WEAPON_BUMP_SCALE;
-        mat.color.multiplyScalar(1.45);
+        if (weaponNormal) {
+          mat.normalMap = weaponNormal;
+          mat.normalScale.set(RENDER.WEAPON_NORMAL_SCALE, RENDER.WEAPON_NORMAL_SCALE);
+        }
+        mat.color.multiplyScalar(1.5);
+        mat.metalness = 0.78;
+        mat.roughness = 0.34;
+        mat.needsUpdate = true;
+      } else if (slot === 'accent_trim') {
+        mat.metalness = 0.85;
+        mat.roughness = 0.22;
         mat.needsUpdate = true;
       } else if (slot === 'visor_glow') {
-        mat.emissiveIntensity = 1.85;
-        mat.roughness = 0.14;
+        mat.emissiveIntensity = 2.1;
+        mat.roughness = 0.12;
         mat.needsUpdate = true;
       }
     });

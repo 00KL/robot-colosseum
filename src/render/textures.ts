@@ -4,48 +4,209 @@ import { RENDER } from '../config/physics';
 export interface ArenaTextures {
   holosseumFloorMap: THREE.CanvasTexture;
   orbitalFloorMap: THREE.Texture;
+  orbitalFloorNormalMap: THREE.CanvasTexture;
   urbanFloorMap: THREE.Texture;
+  urbanFloorNormalMap: THREE.CanvasTexture;
   colonySkyboxMap: THREE.Texture;
   mechaArmorMap: THREE.Texture;
+  mechaArmorNormalMap: THREE.CanvasTexture;
   weaponMetalMap: THREE.Texture;
+  weaponMetalNormalMap: THREE.CanvasTexture;
   beamFlareMap: THREE.Texture;
+  lightningArcMap: THREE.Texture;
   wallMap: THREE.CanvasTexture;
   obstacleMap: THREE.CanvasTexture;
 }
 
-function loadImageTexture(
+/**
+ * Generates a real tangent-space Normal Map via Sobel gradient filtering on a Canvas2D
+ * whenever an AI-generated albedo texture finishes loading.
+ */
+function createDynamicSobelNormalMap(repeat: boolean): {
+  normalTex: THREE.CanvasTexture;
+  updateFromImage: (img: HTMLImageElement, strength: number) => void;
+} {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Neutral flat tangent normal (128, 128, 255) until image finishes loading
+    ctx.fillStyle = 'rgb(128, 128, 255)';
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const normalTex = new THREE.CanvasTexture(canvas);
+  normalTex.anisotropy = 4;
+  if (repeat) {
+    normalTex.wrapS = THREE.RepeatWrapping;
+    normalTex.wrapT = THREE.RepeatWrapping;
+  }
+  normalTex.needsUpdate = true;
+
+  const updateFromImage = (img: HTMLImageElement, strength: number) => {
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = size;
+    srcCanvas.height = size;
+    const srcCtx = srcCanvas.getContext('2d');
+    if (!srcCtx || !ctx) return;
+
+    srcCtx.drawImage(img, 0, 0, size, size);
+    const srcData = srcCtx.getImageData(0, 0, size, size).data;
+    const outImg = ctx.createImageData(size, size);
+    const out = outImg.data;
+
+    const luma = new Float32Array(size * size);
+    for (let i = 0; i < size * size; i++) {
+      const p = i * 4;
+      luma[i] = (srcData[p] * 0.299 + srcData[p + 1] * 0.587 + srcData[p + 2] * 0.114) / 255;
+    }
+
+    const at = (x: number, y: number): number => {
+      const wx = ((x % size) + size) % size;
+      const wy = ((y % size) + size) % size;
+      return luma[wy * size + wx];
+    };
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const tl = at(x - 1, y - 1);
+        const t = at(x, y - 1);
+        const tr = at(x + 1, y - 1);
+        const l = at(x - 1, y);
+        const r = at(x + 1, y);
+        const bl = at(x - 1, y + 1);
+        const b = at(x, y + 1);
+        const br = at(x + 1, y + 1);
+
+        const dX = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+        const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+        const dZ = 1.0;
+        const invLen = 1 / Math.hypot(dX, dY, dZ);
+
+        const idx = (y * size + x) * 4;
+        out[idx] = Math.round((-dX * invLen * 0.5 + 0.5) * 255);
+        out[idx + 1] = Math.round((-dY * invLen * 0.5 + 0.5) * 255);
+        out[idx + 2] = Math.round((dZ * invLen * 0.5 + 0.5) * 255);
+        out[idx + 3] = 255;
+      }
+    }
+
+    ctx.putImageData(outImg, 0, 0);
+    normalTex.needsUpdate = true;
+  };
+
+  return { normalTex, updateFromImage };
+}
+
+function loadImageWithNormal(
   loader: THREE.TextureLoader,
   url: string,
-  repeat: boolean
-): THREE.Texture {
+  repeat: boolean,
+  normalStrength: number
+): { map: THREE.Texture; normalMap: THREE.CanvasTexture } {
+  const { normalTex, updateFromImage } = createDynamicSobelNormalMap(repeat);
+  const map = loader.load(url, (loaded) => {
+    if (loaded.image instanceof HTMLImageElement) {
+      updateFromImage(loaded.image, normalStrength);
+    }
+  });
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  if (repeat) {
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+  }
+  return { map, normalMap: normalTex };
+}
+
+function loadImageTexture(loader: THREE.TextureLoader, url: string): THREE.Texture {
   const tex = loader.load(url);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  if (repeat) {
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-  }
   return tex;
+}
+
+/**
+ * Generates a bright metallic studio/colony environment map (IBL) via PMREMGenerator
+ * so every beveled mecha armor edge, sculpted helmet dome, and gun barrel gleams realistically.
+ */
+export function createStudioEnvironmentMap(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x0b1526);
+
+  // Overhead warm-white hangar key strip
+  const topStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+  );
+  topStrip.position.set(0, 10, 2);
+  topStrip.rotation.x = Math.PI * 0.5;
+  envScene.add(topStrip);
+
+  // Left cool-cyan holosseum accent reflector
+  const leftPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 10),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+  );
+  leftPanel.position.set(-12, 3, 0);
+  leftPanel.rotation.y = Math.PI * 0.5;
+  envScene.add(leftPanel);
+
+  // Right warm-amber orbital bay reflector
+  const rightPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+  );
+  rightPanel.position.set(12, 4, -2);
+  rightPanel.rotation.y = -Math.PI * 0.5;
+  envScene.add(rightPanel);
+
+  // Rear bright rim reflector
+  const backPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 8),
+    new THREE.MeshBasicMaterial({ color: 0x93c5fd, side: THREE.DoubleSide })
+  );
+  backPanel.position.set(0, 5, -13);
+  envScene.add(backPanel);
+
+  // Soft floor bounce
+  const floorBounce = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 24),
+    new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide })
+  );
+  floorBounce.position.set(0, -8, 0);
+  floorBounce.rotation.x = -Math.PI * 0.5;
+  envScene.add(floorBounce);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
 }
 
 export function createArenaTextures(): ArenaTextures {
   const loader = new THREE.TextureLoader();
 
-  const orbitalFloorMap = loadImageTexture(loader, '/textures/arena-orbital-floor.jpg', false);
-  const urbanFloorMap = loadImageTexture(loader, '/textures/arena-urban-floor.jpg', false);
-  const colonySkyboxMap = loadImageTexture(loader, '/textures/arena-colony-skybox.jpg', false);
-  const mechaArmorMap = loadImageTexture(loader, '/textures/mecha-armor-panel.jpg', true);
-  const weaponMetalMap = loadImageTexture(loader, '/textures/weapon-metal.jpg', true);
-  const beamFlareMap = loadImageTexture(loader, '/textures/beam-flare-sprite.jpg', false);
+  const orbital = loadImageWithNormal(loader, '/textures/arena-orbital-floor.jpg', false, 2.2);
+  const urban = loadImageWithNormal(loader, '/textures/arena-urban-floor.jpg', false, 2.0);
+  const armor = loadImageWithNormal(loader, '/textures/mecha-armor-panel.jpg', true, 2.8);
+  const weapon = loadImageWithNormal(loader, '/textures/weapon-metal.jpg', true, 3.0);
 
   return {
     holosseumFloorMap: createHolosseumFloorTexture(RENDER.FLOOR_TEX_SIZE),
-    orbitalFloorMap,
-    urbanFloorMap,
-    colonySkyboxMap,
-    mechaArmorMap,
-    weaponMetalMap,
-    beamFlareMap,
+    orbitalFloorMap: orbital.map,
+    orbitalFloorNormalMap: orbital.normalMap,
+    urbanFloorMap: urban.map,
+    urbanFloorNormalMap: urban.normalMap,
+    colonySkyboxMap: loadImageTexture(loader, '/textures/arena-colony-skybox.jpg'),
+    mechaArmorMap: armor.map,
+    mechaArmorNormalMap: armor.normalMap,
+    weaponMetalMap: weapon.map,
+    weaponMetalNormalMap: weapon.normalMap,
+    beamFlareMap: loadImageTexture(loader, '/textures/beam-flare-sprite.jpg'),
+    lightningArcMap: loadImageTexture(loader, '/textures/lightning-arc-sprite.jpg'),
     wallMap: createEnergyWallTexture(RENDER.WALL_TEX_SIZE),
     obstacleMap: createObstacleTexture(RENDER.OBSTACLE_TEX_SIZE)
   };
@@ -101,15 +262,6 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     ctx.lineTo(size * 0.93, cy);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(size * 0.14, size * 0.14);
-    ctx.lineTo(size * 0.86, size * 0.86);
-    ctx.moveTo(size * 0.86, size * 0.14);
-    ctx.lineTo(size * 0.14, size * 0.86);
-    ctx.stroke();
-
     const rings = [
       { r: size * 0.07, alpha: 0.52, width: 2.2 },
       { r: size * 0.15, alpha: 0.36, width: 1.8 },
@@ -130,18 +282,15 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     ctx.fillRect(0, size - band, size, band);
     ctx.fillRect(0, 0, band, size);
     ctx.fillRect(size - band, 0, band, size);
-
     ctx.beginPath();
     ctx.rect(0, 0, size, band);
     ctx.rect(0, size - band, size, band);
     ctx.rect(0, 0, band, size);
     ctx.rect(size - band, 0, band, size);
     ctx.clip();
-
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
     ctx.lineWidth = 6;
-    const stripeGap = 22;
-    for (let i = -size; i < size * 2; i += stripeGap) {
+    for (let i = -size; i < size * 2; i += 22) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
       ctx.lineTo(i + size, size);
@@ -169,7 +318,6 @@ function createEnergyWallTexture(size: number): THREE.CanvasTexture {
 
   if (ctx) {
     ctx.clearRect(0, 0, size, size);
-
     const vGrad = ctx.createLinearGradient(0, 0, 0, size);
     vGrad.addColorStop(0, 'rgba(56, 189, 248, 0.62)');
     vGrad.addColorStop(0.12, 'rgba(56, 189, 248, 0.14)');
@@ -186,13 +334,11 @@ function createEnergyWallTexture(size: number): THREE.CanvasTexture {
 
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.2)';
     ctx.lineWidth = 1;
-    const meshStep = 24;
-    for (let x = -size; x < size * 2; x += meshStep) {
+    for (let x = -size; x < size * 2; x += 24) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x + size, size);
       ctx.stroke();
-
       ctx.beginPath();
       ctx.moveTo(x, size);
       ctx.lineTo(x + size, 0);
@@ -231,36 +377,6 @@ function createObstacleTexture(size: number): THREE.CanvasTexture {
     ctx.strokeStyle = 'rgba(148, 197, 255, 0.28)';
     ctx.lineWidth = 3;
     ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
-
-    ctx.strokeStyle = 'rgba(8, 13, 24, 0.6)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(pad + 4, pad + 4, size - (pad + 4) * 2, size - (pad + 4) * 2);
-
-    ctx.strokeStyle = 'rgba(10, 16, 28, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(size * 0.5, pad + 4);
-    ctx.lineTo(size * 0.5, size - pad - 4);
-    ctx.stroke();
-
-    const bandY = Math.floor(size * 0.24);
-    const bandH = Math.max(8, Math.floor(size * 0.075));
-    const glowGrad = ctx.createLinearGradient(0, bandY - 4, 0, bandY + bandH + 4);
-    glowGrad.addColorStop(0, 'rgba(34, 211, 238, 0.0)');
-    glowGrad.addColorStop(0.3, 'rgba(56, 189, 248, 0.9)');
-    glowGrad.addColorStop(0.5, 'rgba(186, 230, 253, 1.0)');
-    glowGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.9)');
-    glowGrad.addColorStop(1, 'rgba(34, 211, 238, 0.0)');
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(pad + 2, bandY - 4, size - (pad + 2) * 2, bandH + 8);
-
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.4)';
-    const boltOff = pad + 10;
-    for (const bx of [boltOff, size - boltOff - 4]) {
-      for (const by of [boltOff, size - boltOff - 4]) {
-        ctx.fillRect(bx, by, 4, 4);
-      }
-    }
   }
 
   const texture = new THREE.CanvasTexture(canvas);

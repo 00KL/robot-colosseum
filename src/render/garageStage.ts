@@ -43,11 +43,15 @@ export class GarageStage {
     private readonly canvas: HTMLCanvasElement,
     private readonly assets: AssetLoader,
     private readonly models: LoadedModels,
-    skyboxMap?: THREE.Texture
+    skyboxMap?: THREE.Texture,
+    envMap?: THREE.Texture
   ) {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(GARAGE.BG_COLOR);
     this.scene.fog = new THREE.Fog(GARAGE.FOG_COLOR, GARAGE.FOG_NEAR, GARAGE.FOG_FAR);
+    if (envMap) {
+      this.scene.environment = envMap;
+    }
 
     if (skyboxMap) {
       const backdropDome = new THREE.Mesh(
