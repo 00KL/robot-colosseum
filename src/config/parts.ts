@@ -1,10 +1,10 @@
-export type BodyId = 'shining' | 'raider' | 'vanisher';
-export type GunId = 'basic' | 'gatling' | 'sniper';
-export type BombId = 'standard' | 'gemini' | 'freeze';
-export type PodId = 'seeker' | 'spider' | 'satellite';
-export type LegsId = 'standard' | 'highjump' | 'formula';
+export type BodyId = 'shining' | 'raider' | 'vanisher' | 'grappler' | 'beauty' | 'flyer';
+export type GunId = 'basic' | 'gatling' | 'sniper' | 'spread' | 'flame' | 'wave';
+export type BombId = 'standard' | 'gemini' | 'freeze' | 'shockwave' | 'tomahawk' | 'geotrap';
+export type PodId = 'seeker' | 'spider' | 'satellite' | 'dolphin' | 'wall' | 'twin';
+export type LegsId = 'standard' | 'highjump' | 'formula' | 'feather' | 'stabilizer' | 'booster';
 export type PaintSchemeId = 'factory' | 'cobalt' | 'crimson' | 'emerald' | 'solar';
-export type CpuPresetId = 'balanced' | 'rusher' | 'sniper';
+export type CpuPresetId = 'balanced' | 'rusher' | 'sniper' | 'juggernaut' | 'valkyrie' | 'trickster';
 
 export interface PaintScheme {
   id: PaintSchemeId;
@@ -22,7 +22,7 @@ export interface PaintScheme {
   } | null;
 }
 
-export const BODY_MODEL_FILES: Record<string, string> = {
+export const BODY_MODEL_FILES: Record<BodyId, string> = {
   shining: '/models/body-shining.glb',
   raider: '/models/body-raider.glb',
   vanisher: '/models/body-vanisher.glb',
@@ -31,7 +31,7 @@ export const BODY_MODEL_FILES: Record<string, string> = {
   flyer: '/models/body-flyer.glb'
 };
 
-export const GUN_MODEL_FILES: Record<string, string> = {
+export const GUN_MODEL_FILES: Record<GunId, string> = {
   basic: '/models/gun-basic.glb',
   gatling: '/models/gun-gatling.glb',
   sniper: '/models/gun-sniper.glb',
@@ -40,7 +40,7 @@ export const GUN_MODEL_FILES: Record<string, string> = {
   wave: '/models/gun-wave.glb'
 };
 
-export const LEGS_MODEL_FILES: Record<string, string> = {
+export const LEGS_MODEL_FILES: Record<LegsId, string> = {
   standard: '/models/legs-standard.glb',
   highjump: '/models/legs-highjump.glb',
   formula: '/models/legs-formula.glb',
@@ -129,6 +129,7 @@ export interface BodyPart {
   accentColor: number;
   maxHp: number;
   downThreshold: number;
+  knockbackResist: number;
   moveSpeed: number;
   groundAccel: number;
   groundFriction: number;
@@ -136,6 +137,7 @@ export interface BodyPart {
   airFriction: number;
   jumpVelocity: number;
   airJumpVelocity: number;
+  fallGravityMult: number;
   maxAirJumps: number;
   maxAirDashes: number;
   dashSpeed: number;
@@ -143,6 +145,7 @@ export interface BodyPart {
   dashActiveFrames: number;
   dashRecoveryFrames: number;
   dashCooldownFrames: number;
+  dashTurnRateRadPerTick: number;
   dashStealthAlpha: number;
   hitboxScale: number;
 }
@@ -152,13 +155,17 @@ export interface GunPart {
   name: string;
   description: string;
   color: number;
+  projectileKind: 'bolt' | 'flame' | 'wave';
   burstCount: number;
+  pelletsPerShot: number;
+  pelletFanRad: number;
   burstIntervalFrames: number;
   startupFrames: number;
   recoveryFrames: number;
   cooldownFrames: number;
   projectileSpeed: number;
   projectileRadius: number;
+  arcGravity: number;
   ttlFrames: number;
   maxTurnRateRadPerTick: number;
   spreadRad: number;
@@ -184,9 +191,15 @@ export interface BombPart {
   launchArcY: number;
   gravity: number;
   projectileRadius: number;
+  blastShape: 'sphere' | 'shockwave';
+  shockwaveHeight: number;
   blastRadius: number;
   blastDurationFrames: number;
   maxFlightFrames: number;
+  isGeoTrap: boolean;
+  trapArmFrames: number;
+  trapLifeFrames: number;
+  trapTriggerRadius: number;
   damage: number;
   downPower: number;
   knockbackSpeed: number;
@@ -195,12 +208,15 @@ export interface BombPart {
   appliesFreeze: boolean;
 }
 
+export type PodBehavior = 'seeker' | 'spider' | 'satellite' | 'dolphin' | 'wall' | 'twin';
+
 export interface PodPart {
   id: PodId;
   name: string;
   description: string;
   color: number;
-  behavior: 'seeker' | 'spider' | 'satellite';
+  behavior: PodBehavior;
+  spawnCount: number;
   maxActive: number;
   startupFrames: number;
   recoveryFrames: number;
@@ -211,10 +227,14 @@ export interface PodPart {
   lifeFrames: number;
   moveSpeed: number;
   turnRateRadPerTick: number;
+  bounceVelocityY: number;
   triggerRadius: number;
   podRadius: number;
   blastRadius: number;
   blastDurationFrames: number;
+  wallWidth: number;
+  wallHeight: number;
+  wallDurationFrames: number;
   pulseIntervalFrames: number;
   pulseCount: number;
   pulseSpeed: number;
@@ -234,7 +254,13 @@ export interface LegsPart {
   airAccelMult: number;
   jumpMult: number;
   riseGravityMult: number;
+  fallGravityMult: number;
   dashSpeedMult: number;
+  dashDurationMult: number;
+  dashCooldownMult: number;
+  recoilMult: number;
+  landingLagMult: number;
+  knockbackResistMult: number;
 }
 
 export interface Loadout {
@@ -262,11 +288,12 @@ export const BODIES: Record<BodyId, BodyPart> = {
     id: 'shining',
     name: 'Shining Fighter',
     description: 'Equilibrado (estilo Ray-01): 1 salto + 1 air dash rápido e consistente.',
-    modelFile: '/models/body-shining.glb',
+    modelFile: BODY_MODEL_FILES.shining,
     primaryColor: 0x2a76eb,
     accentColor: 0x38bdf8,
     maxHp: 1000,
     downThreshold: 120,
+    knockbackResist: 1.0,
     moveSpeed: 9.2,
     groundAccel: 58,
     groundFriction: 46,
@@ -274,6 +301,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
     airFriction: 8,
     jumpVelocity: 12.2,
     airJumpVelocity: 10.6,
+    fallGravityMult: 1.0,
     maxAirJumps: 0,
     maxAirDashes: 1,
     dashSpeed: 19.5,
@@ -281,18 +309,20 @@ export const BODIES: Record<BodyId, BodyPart> = {
     dashActiveFrames: 11,
     dashRecoveryFrames: 8,
     dashCooldownFrames: 16,
+    dashTurnRateRadPerTick: 0.0,
     dashStealthAlpha: 1.0,
     hitboxScale: 1.0
   },
   raider: {
     id: 'raider',
     name: 'Little Raider',
-    description: 'Alta mobilidade: salto duplo aéreo + air dash ágil, porém menor HP e resistência a knockdown.',
-    modelFile: '/models/body-raider.glb',
+    description: 'Alta mobilidade: salto duplo aéreo + air dash ágil, porém menor HP e resistência.',
+    modelFile: BODY_MODEL_FILES.raider,
     primaryColor: 0x1fc77a,
     accentColor: 0xfacc15,
     maxHp: 880,
     downThreshold: 98,
+    knockbackResist: 1.08,
     moveSpeed: 10.4,
     groundAccel: 68,
     groundFriction: 52,
@@ -300,6 +330,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
     airFriction: 9,
     jumpVelocity: 12.6,
     airJumpVelocity: 11.4,
+    fallGravityMult: 0.96,
     maxAirJumps: 1,
     maxAirDashes: 1,
     dashSpeed: 20.5,
@@ -307,6 +338,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
     dashActiveFrames: 10,
     dashRecoveryFrames: 6,
     dashCooldownFrames: 12,
+    dashTurnRateRadPerTick: 0.02,
     dashStealthAlpha: 1.0,
     hitboxScale: 0.9
   },
@@ -314,11 +346,12 @@ export const BODIES: Record<BodyId, BodyPart> = {
     id: 'vanisher',
     name: 'Strike Vanisher',
     description: 'Furtivo de alta aceleração: air dash longo com camuflagem parcial e hitbox compacto.',
-    modelFile: '/models/body-vanisher.glb',
+    modelFile: BODY_MODEL_FILES.vanisher,
     primaryColor: 0xe02e56,
     accentColor: 0xf43f5e,
     maxHp: 940,
     downThreshold: 110,
+    knockbackResist: 1.02,
     moveSpeed: 9.7,
     groundAccel: 62,
     groundFriction: 44,
@@ -326,6 +359,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
     airFriction: 7,
     jumpVelocity: 11.9,
     airJumpVelocity: 10.4,
+    fallGravityMult: 1.0,
     maxAirJumps: 0,
     maxAirDashes: 1,
     dashSpeed: 23.0,
@@ -333,8 +367,96 @@ export const BODIES: Record<BodyId, BodyPart> = {
     dashActiveFrames: 14,
     dashRecoveryFrames: 9,
     dashCooldownFrames: 18,
+    dashTurnRateRadPerTick: 0.0,
     dashStealthAlpha: 0.25,
     hitboxScale: 0.92
+  },
+  grappler: {
+    id: 'grappler',
+    name: 'Metal Grappler',
+    description: 'Tanque blindado: 1220 HP, Down Threshold alto, forte resistência a knockback e dash curto explosivo.',
+    modelFile: BODY_MODEL_FILES.grappler,
+    primaryColor: 0x6b7a94,
+    accentColor: 0xf59e0b,
+    maxHp: 1220,
+    downThreshold: 165,
+    knockbackResist: 0.62,
+    moveSpeed: 8.1,
+    groundAccel: 52,
+    groundFriction: 50,
+    airAccel: 22,
+    airFriction: 9,
+    jumpVelocity: 11.1,
+    airJumpVelocity: 9.8,
+    fallGravityMult: 1.08,
+    maxAirJumps: 0,
+    maxAirDashes: 1,
+    dashSpeed: 21.8,
+    dashStartupFrames: 2,
+    dashActiveFrames: 8,
+    dashRecoveryFrames: 10,
+    dashCooldownFrames: 20,
+    dashTurnRateRadPerTick: 0.0,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 1.14
+  },
+  beauty: {
+    id: 'beauty',
+    name: 'Aerial Beauty',
+    description: 'Domínio aéreo elegante: 2 Air Dashes consecutivos, queda suavizada e controle aéreo superior.',
+    modelFile: BODY_MODEL_FILES.beauty,
+    primaryColor: 0xa855f7,
+    accentColor: 0xf472b6,
+    maxHp: 910,
+    downThreshold: 104,
+    knockbackResist: 1.05,
+    moveSpeed: 9.5,
+    groundAccel: 60,
+    groundFriction: 44,
+    airAccel: 38,
+    airFriction: 6.5,
+    jumpVelocity: 12.8,
+    airJumpVelocity: 11.2,
+    fallGravityMult: 0.68,
+    maxAirJumps: 0,
+    maxAirDashes: 2,
+    dashSpeed: 18.8,
+    dashStartupFrames: 2,
+    dashActiveFrames: 11,
+    dashRecoveryFrames: 6,
+    dashCooldownFrames: 10,
+    dashTurnRateRadPerTick: 0.03,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 0.92
+  },
+  flyer: {
+    id: 'flyer',
+    name: 'Trick Flyer',
+    description: 'Chassi delta vetorial: curva o Air Dash em pleno voo conforme o direcional + aceleração aérea extrema.',
+    modelFile: BODY_MODEL_FILES.flyer,
+    primaryColor: 0x0ea5e9,
+    accentColor: 0x84cc16,
+    maxHp: 950,
+    downThreshold: 112,
+    knockbackResist: 0.98,
+    moveSpeed: 9.8,
+    groundAccel: 63,
+    groundFriction: 45,
+    airAccel: 40,
+    airFriction: 7,
+    jumpVelocity: 12.4,
+    airJumpVelocity: 10.8,
+    fallGravityMult: 0.86,
+    maxAirJumps: 0,
+    maxAirDashes: 1,
+    dashSpeed: 21.2,
+    dashStartupFrames: 3,
+    dashActiveFrames: 13,
+    dashRecoveryFrames: 7,
+    dashCooldownFrames: 15,
+    dashTurnRateRadPerTick: 0.11,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 0.96
   }
 };
 
@@ -344,13 +466,17 @@ export const GUNS: Record<GunId, GunPart> = {
     name: 'Basic Gun',
     description: 'Rajada de 3 disparos balanceados com homing angular suave.',
     color: 0x38bdf8,
+    projectileKind: 'bolt',
     burstCount: 3,
+    pelletsPerShot: 1,
+    pelletFanRad: 0,
     burstIntervalFrames: 5,
     startupFrames: 4,
     recoveryFrames: 10,
     cooldownFrames: 20,
     projectileSpeed: 20.5,
     projectileRadius: 0.22,
+    arcGravity: 0,
     ttlFrames: 62,
     maxTurnRateRadPerTick: 0.038,
     spreadRad: 0.04,
@@ -366,13 +492,17 @@ export const GUNS: Record<GunId, GunPart> = {
     name: 'Gatling Gun',
     description: 'Rajada de 5 projéteis rápidos com dispersão e homing moderado para pressão constante.',
     color: 0xfbbf24,
+    projectileKind: 'bolt',
     burstCount: 5,
+    pelletsPerShot: 1,
+    pelletFanRad: 0,
     burstIntervalFrames: 3,
     startupFrames: 5,
     recoveryFrames: 12,
     cooldownFrames: 24,
     projectileSpeed: 22.0,
     projectileRadius: 0.18,
+    arcGravity: 0,
     ttlFrames: 50,
     maxTurnRateRadPerTick: 0.022,
     spreadRad: 0.11,
@@ -388,13 +518,17 @@ export const GUNS: Record<GunId, GunPart> = {
     name: 'Sniper Gun',
     description: 'Disparo único de altíssima velocidade com knockdown imediato e homing mínimo.',
     color: 0xf43f5e,
+    projectileKind: 'bolt',
     burstCount: 1,
+    pelletsPerShot: 1,
+    pelletFanRad: 0,
     burstIntervalFrames: 1,
     startupFrames: 9,
     recoveryFrames: 18,
     cooldownFrames: 38,
     projectileSpeed: 34.0,
     projectileRadius: 0.26,
+    arcGravity: 0,
     ttlFrames: 44,
     maxTurnRateRadPerTick: 0.008,
     spreadRad: 0.0,
@@ -404,6 +538,84 @@ export const GUNS: Record<GunId, GunPart> = {
     knockbackUp: 6.4,
     instantKnockdown: true,
     recoilImpulse: 4.8
+  },
+  spread: {
+    id: 'spread',
+    name: '3-Way Spread Gun',
+    description: 'Dispara 3 projéteis simultâneos em leque: letal a curta e média distância contra esquivas.',
+    color: 0x34d399,
+    projectileKind: 'bolt',
+    burstCount: 2,
+    pelletsPerShot: 3,
+    pelletFanRad: 0.19,
+    burstIntervalFrames: 7,
+    startupFrames: 5,
+    recoveryFrames: 13,
+    cooldownFrames: 26,
+    projectileSpeed: 19.5,
+    projectileRadius: 0.21,
+    arcGravity: 0,
+    ttlFrames: 46,
+    maxTurnRateRadPerTick: 0.018,
+    spreadRad: 0.02,
+    damage: 34,
+    downPower: 28,
+    knockbackSpeed: 5.8,
+    knockbackUp: 3.0,
+    instantKnockdown: false,
+    recoilImpulse: 2.8
+  },
+  flame: {
+    id: 'flame',
+    name: 'Dragon Flame Gun',
+    description: 'Rajada térmica curta em arco leve com dano massivo para punir invasões próximas.',
+    color: 0xf97316,
+    projectileKind: 'flame',
+    burstCount: 4,
+    pelletsPerShot: 1,
+    pelletFanRad: 0,
+    burstIntervalFrames: 3,
+    startupFrames: 4,
+    recoveryFrames: 12,
+    cooldownFrames: 26,
+    projectileSpeed: 16.2,
+    projectileRadius: 0.34,
+    arcGravity: 10.5,
+    ttlFrames: 26,
+    maxTurnRateRadPerTick: 0.028,
+    spreadRad: 0.07,
+    damage: 56,
+    downPower: 42,
+    knockbackSpeed: 7.4,
+    knockbackUp: 4.2,
+    instantKnockdown: false,
+    recoilImpulse: 2.2
+  },
+  wave: {
+    id: 'wave',
+    name: 'Wave Pulse Gun',
+    description: 'Projéteis de pulso largos com raio generoso, homing médio e forte controle de zona.',
+    color: 0xc084fc,
+    projectileKind: 'wave',
+    burstCount: 2,
+    pelletsPerShot: 1,
+    pelletFanRad: 0,
+    burstIntervalFrames: 8,
+    startupFrames: 6,
+    recoveryFrames: 12,
+    cooldownFrames: 24,
+    projectileSpeed: 17.8,
+    projectileRadius: 0.44,
+    arcGravity: 0,
+    ttlFrames: 66,
+    maxTurnRateRadPerTick: 0.036,
+    spreadRad: 0.0,
+    damage: 64,
+    downPower: 48,
+    knockbackSpeed: 7.2,
+    knockbackUp: 3.8,
+    instantKnockdown: false,
+    recoilImpulse: 2.4
   }
 };
 
@@ -422,9 +634,15 @@ export const BOMBS: Record<BombId, BombPart> = {
     launchArcY: 11.2,
     gravity: 25.0,
     projectileRadius: 0.3,
+    blastShape: 'sphere',
+    shockwaveHeight: 0,
     blastRadius: 2.85,
     blastDurationFrames: 18,
     maxFlightFrames: 95,
+    isGeoTrap: false,
+    trapArmFrames: 0,
+    trapLifeFrames: 0,
+    trapTriggerRadius: 0,
     damage: 105,
     downPower: 95,
     knockbackSpeed: 9.8,
@@ -446,9 +664,15 @@ export const BOMBS: Record<BombId, BombPart> = {
     launchArcY: 10.6,
     gravity: 25.0,
     projectileRadius: 0.26,
+    blastShape: 'sphere',
+    shockwaveHeight: 0,
     blastRadius: 2.25,
     blastDurationFrames: 16,
     maxFlightFrames: 90,
+    isGeoTrap: false,
+    trapArmFrames: 0,
+    trapLifeFrames: 0,
+    trapTriggerRadius: 0,
     damage: 78,
     downPower: 70,
     knockbackSpeed: 8.2,
@@ -470,15 +694,111 @@ export const BOMBS: Record<BombId, BombPart> = {
     launchArcY: 9.8,
     gravity: 24.0,
     projectileRadius: 0.28,
+    blastShape: 'sphere',
+    shockwaveHeight: 0,
     blastRadius: 3.1,
     blastDurationFrames: 20,
     maxFlightFrames: 88,
+    isGeoTrap: false,
+    trapArmFrames: 0,
+    trapLifeFrames: 0,
+    trapTriggerRadius: 0,
     damage: 72,
     downPower: 55,
     knockbackSpeed: 6.2,
     knockbackUp: 5.2,
     instantKnockdown: false,
     appliesFreeze: true
+  },
+  shockwave: {
+    id: 'shockwave',
+    name: 'Shockwave Bomb',
+    description: 'Ao tocar o piso gera uma onda expansiva rasteira larga que obriga o oponente a pular.',
+    color: 0xfacc15,
+    count: 1,
+    fanAngleRad: 0,
+    startupFrames: 6,
+    recoveryFrames: 11,
+    cooldownFrames: 84,
+    launchSpeed: 13.8,
+    launchArcY: 10.4,
+    gravity: 26.0,
+    projectileRadius: 0.3,
+    blastShape: 'shockwave',
+    shockwaveHeight: 1.05,
+    blastRadius: 4.9,
+    blastDurationFrames: 28,
+    maxFlightFrames: 90,
+    isGeoTrap: false,
+    trapArmFrames: 0,
+    trapLifeFrames: 0,
+    trapTriggerRadius: 0,
+    damage: 92,
+    downPower: 84,
+    knockbackSpeed: 8.8,
+    knockbackUp: 9.2,
+    instantKnockdown: false,
+    appliesFreeze: false
+  },
+  tomahawk: {
+    id: 'tomahawk',
+    name: 'Tomahawk Bomb',
+    description: 'Arco mais raso e muito mais veloz para punir erros de posicionamento rapidamente.',
+    color: 0xef4444,
+    count: 1,
+    fanAngleRad: 0,
+    startupFrames: 4,
+    recoveryFrames: 9,
+    cooldownFrames: 66,
+    launchSpeed: 21.5,
+    launchArcY: 6.4,
+    gravity: 22.0,
+    projectileRadius: 0.28,
+    blastShape: 'sphere',
+    shockwaveHeight: 0,
+    blastRadius: 2.55,
+    blastDurationFrames: 15,
+    maxFlightFrames: 68,
+    isGeoTrap: false,
+    trapArmFrames: 0,
+    trapLifeFrames: 0,
+    trapTriggerRadius: 0,
+    damage: 98,
+    downPower: 90,
+    knockbackSpeed: 10.4,
+    knockbackUp: 7.2,
+    instantKnockdown: false,
+    appliesFreeze: false
+  },
+  geotrap: {
+    id: 'geotrap',
+    name: 'Geo Trap Bomb',
+    description: 'Pousa no piso como mina armada por 5s; detona por proximidade do inimigo ou ao expirar.',
+    color: 0x10b981,
+    count: 1,
+    fanAngleRad: 0,
+    startupFrames: 5,
+    recoveryFrames: 10,
+    cooldownFrames: 82,
+    launchSpeed: 12.2,
+    launchArcY: 9.2,
+    gravity: 26.0,
+    projectileRadius: 0.32,
+    blastShape: 'sphere',
+    shockwaveHeight: 0,
+    blastRadius: 3.0,
+    blastDurationFrames: 18,
+    maxFlightFrames: 85,
+    isGeoTrap: true,
+    trapArmFrames: 14,
+    trapLifeFrames: 300,
+    trapTriggerRadius: 2.35,
+    damage: 112,
+    downPower: 105,
+    knockbackSpeed: 9.6,
+    knockbackUp: 8.8,
+    instantKnockdown: false,
+    appliesFreeze: false
   }
 };
 
@@ -486,9 +806,10 @@ export const PODS: Record<PodId, PodPart> = {
   seeker: {
     id: 'seeker',
     name: 'Seeker Pod',
-    description: 'Drone autônomo que arma no ar e persegue o alvo até detonar por proximidade.',
+    description: 'Drone autônomo que arma no ar e persegue o alvo em 3D até detonar por proximidade.',
     color: 0x4ade80,
     behavior: 'seeker',
+    spawnCount: 1,
     maxActive: 2,
     startupFrames: 4,
     recoveryFrames: 8,
@@ -499,10 +820,14 @@ export const PODS: Record<PodId, PodPart> = {
     lifeFrames: 240,
     moveSpeed: 7.8,
     turnRateRadPerTick: 0.065,
+    bounceVelocityY: 0,
     triggerRadius: 1.55,
     podRadius: 0.34,
     blastRadius: 2.3,
     blastDurationFrames: 14,
+    wallWidth: 0,
+    wallHeight: 0,
+    wallDurationFrames: 0,
     pulseIntervalFrames: 0,
     pulseCount: 0,
     pulseSpeed: 0,
@@ -517,6 +842,7 @@ export const PODS: Record<PodId, PodPart> = {
     description: 'Desce ao piso da arena e patrulha em direção ao oponente cortando rotas terrestres.',
     color: 0xf472b6,
     behavior: 'spider',
+    spawnCount: 1,
     maxActive: 2,
     startupFrames: 4,
     recoveryFrames: 8,
@@ -527,10 +853,14 @@ export const PODS: Record<PodId, PodPart> = {
     lifeFrames: 270,
     moveSpeed: 8.6,
     turnRateRadPerTick: 0.085,
+    bounceVelocityY: 0,
     triggerRadius: 1.65,
     podRadius: 0.36,
     blastRadius: 2.4,
     blastDurationFrames: 14,
+    wallWidth: 0,
+    wallHeight: 0,
+    wallDurationFrames: 0,
     pulseIntervalFrames: 0,
     pulseCount: 0,
     pulseSpeed: 0,
@@ -545,6 +875,7 @@ export const PODS: Record<PodId, PodPart> = {
     description: 'Flutua no ponto lançado e dispara 2 pulsos guiados em direção ao oponente.',
     color: 0x60a5fa,
     behavior: 'satellite',
+    spawnCount: 1,
     maxActive: 2,
     startupFrames: 4,
     recoveryFrames: 9,
@@ -555,10 +886,14 @@ export const PODS: Record<PodId, PodPart> = {
     lifeFrames: 230,
     moveSpeed: 1.2,
     turnRateRadPerTick: 0.03,
+    bounceVelocityY: 0,
     triggerRadius: 1.3,
     podRadius: 0.36,
     blastRadius: 1.9,
     blastDurationFrames: 12,
+    wallWidth: 0,
+    wallHeight: 0,
+    wallDurationFrames: 0,
     pulseIntervalFrames: 55,
     pulseCount: 2,
     pulseSpeed: 17.5,
@@ -566,6 +901,105 @@ export const PODS: Record<PodId, PodPart> = {
     downPower: 46,
     knockbackSpeed: 6.5,
     knockbackUp: 4.2
+  },
+  dolphin: {
+    id: 'dolphin',
+    name: 'Dolphin Pod',
+    description: 'Avança quicando em arcos rítmicos pelo piso rumo ao alvo, saltando sobre tiros baixos.',
+    color: 0x38bdf8,
+    behavior: 'dolphin',
+    spawnCount: 1,
+    maxActive: 2,
+    startupFrames: 4,
+    recoveryFrames: 8,
+    cooldownFrames: 64,
+    launchSpeed: 9.2,
+    launchUp: 6.5,
+    armFrames: 16,
+    lifeFrames: 250,
+    moveSpeed: 9.6,
+    turnRateRadPerTick: 0.072,
+    bounceVelocityY: 8.6,
+    triggerRadius: 1.65,
+    podRadius: 0.34,
+    blastRadius: 2.35,
+    blastDurationFrames: 14,
+    wallWidth: 0,
+    wallHeight: 0,
+    wallDurationFrames: 0,
+    pulseIntervalFrames: 0,
+    pulseCount: 0,
+    pulseSpeed: 0,
+    damage: 84,
+    downPower: 70,
+    knockbackSpeed: 8.6,
+    knockbackUp: 7.0
+  },
+  wall: {
+    id: 'wall',
+    name: 'Wall Barrier Pod',
+    description: 'Abre uma cortina vertical de energia que bloqueia passagem/tiros e causa dano de contato.',
+    color: 0x2dd4bf,
+    behavior: 'wall',
+    spawnCount: 1,
+    maxActive: 2,
+    startupFrames: 5,
+    recoveryFrames: 9,
+    cooldownFrames: 86,
+    launchSpeed: 8.8,
+    launchUp: 5.2,
+    armFrames: 24,
+    lifeFrames: 95,
+    moveSpeed: 6.0,
+    turnRateRadPerTick: 0.04,
+    bounceVelocityY: 0,
+    triggerRadius: 3.4,
+    podRadius: 0.36,
+    blastRadius: 2.2,
+    blastDurationFrames: 16,
+    wallWidth: 4.4,
+    wallHeight: 3.2,
+    wallDurationFrames: 115,
+    pulseIntervalFrames: 0,
+    pulseCount: 0,
+    pulseSpeed: 0,
+    damage: 66,
+    downPower: 58,
+    knockbackSpeed: 9.2,
+    knockbackUp: 5.2
+  },
+  twin: {
+    id: 'twin',
+    name: 'Twin Flank Pod',
+    description: 'Lança 2 mini-pods simultâneos flanqueando pela esquerda e direita para encurralar o alvo.',
+    color: 0xfbbf24,
+    behavior: 'twin',
+    spawnCount: 2,
+    maxActive: 4,
+    startupFrames: 5,
+    recoveryFrames: 9,
+    cooldownFrames: 78,
+    launchSpeed: 8.4,
+    launchUp: 5.8,
+    armFrames: 18,
+    lifeFrames: 220,
+    moveSpeed: 8.8,
+    turnRateRadPerTick: 0.075,
+    bounceVelocityY: 0,
+    triggerRadius: 1.4,
+    podRadius: 0.28,
+    blastRadius: 1.85,
+    blastDurationFrames: 12,
+    wallWidth: 0,
+    wallHeight: 0,
+    wallDurationFrames: 0,
+    pulseIntervalFrames: 0,
+    pulseCount: 0,
+    pulseSpeed: 0,
+    damage: 54,
+    downPower: 46,
+    knockbackSpeed: 6.8,
+    knockbackUp: 5.2
   }
 };
 
@@ -580,7 +1014,13 @@ export const LEGS: Record<LegsId, LegsPart> = {
     airAccelMult: 1.0,
     jumpMult: 1.0,
     riseGravityMult: 1.0,
-    dashSpeedMult: 1.0
+    fallGravityMult: 1.0,
+    dashSpeedMult: 1.0,
+    dashDurationMult: 1.0,
+    dashCooldownMult: 1.0,
+    recoilMult: 1.0,
+    landingLagMult: 1.0,
+    knockbackResistMult: 1.0
   },
   highjump: {
     id: 'highjump',
@@ -592,7 +1032,13 @@ export const LEGS: Record<LegsId, LegsPart> = {
     airAccelMult: 1.15,
     jumpMult: 1.18,
     riseGravityMult: 0.9,
-    dashSpeedMult: 1.03
+    fallGravityMult: 0.95,
+    dashSpeedMult: 1.03,
+    dashDurationMult: 1.0,
+    dashCooldownMult: 1.0,
+    recoilMult: 1.0,
+    landingLagMult: 1.0,
+    knockbackResistMult: 1.0
   },
   formula: {
     id: 'formula',
@@ -604,7 +1050,67 @@ export const LEGS: Record<LegsId, LegsPart> = {
     airAccelMult: 0.95,
     jumpMult: 0.9,
     riseGravityMult: 1.04,
-    dashSpeedMult: 1.08
+    fallGravityMult: 1.04,
+    dashSpeedMult: 1.08,
+    dashDurationMult: 1.0,
+    dashCooldownMult: 0.95,
+    recoilMult: 1.0,
+    landingLagMult: 1.0,
+    knockbackResistMult: 1.04
+  },
+  feather: {
+    id: 'feather',
+    name: 'Feather Legs',
+    description: 'Reduz gravidade de queda (-32%) e eleva aceleração aérea (+32%) para flutuação precisa.',
+    speedMult: 0.97,
+    groundAccelMult: 0.98,
+    groundFrictionMult: 0.96,
+    airAccelMult: 1.32,
+    jumpMult: 1.08,
+    riseGravityMult: 0.94,
+    fallGravityMult: 0.68,
+    dashSpeedMult: 1.02,
+    dashDurationMult: 1.05,
+    dashCooldownMult: 0.95,
+    recoilMult: 1.05,
+    landingLagMult: 0.85,
+    knockbackResistMult: 1.06
+  },
+  stabilizer: {
+    id: 'stabilizer',
+    name: 'Stabilizer Legs',
+    description: 'Reduz recuo das Guns (-55%), corta lag de aterrissagem (-50%) e reforça resistência a knockback.',
+    speedMult: 0.92,
+    groundAccelMult: 1.08,
+    groundFrictionMult: 1.32,
+    airAccelMult: 0.92,
+    jumpMult: 0.94,
+    riseGravityMult: 1.02,
+    fallGravityMult: 1.06,
+    dashSpeedMult: 0.96,
+    dashDurationMult: 1.0,
+    dashCooldownMult: 1.05,
+    recoilMult: 0.45,
+    landingLagMult: 0.5,
+    knockbackResistMult: 0.72
+  },
+  booster: {
+    id: 'booster',
+    name: 'Booster Legs',
+    description: 'Turbinas nas panturrilhas: +18% velocidade de Air Dash, +25% duração e -28% cooldown.',
+    speedMult: 1.04,
+    groundAccelMult: 1.05,
+    groundFrictionMult: 1.0,
+    airAccelMult: 1.08,
+    jumpMult: 0.98,
+    riseGravityMult: 1.0,
+    fallGravityMult: 1.0,
+    dashSpeedMult: 1.18,
+    dashDurationMult: 1.25,
+    dashCooldownMult: 0.72,
+    recoilMult: 1.0,
+    landingLagMult: 0.9,
+    knockbackResistMult: 1.0
   }
 };
 
@@ -618,7 +1124,8 @@ export const CPU_PRESETS: Record<CpuPresetId, CpuPreset> = {
       gun: 'basic',
       bomb: 'standard',
       pod: 'seeker',
-      legs: 'standard'
+      legs: 'standard',
+      paint: 'factory'
     },
     preferredRangeMin: 6.0,
     preferredRangeMax: 11.0,
@@ -634,7 +1141,8 @@ export const CPU_PRESETS: Record<CpuPresetId, CpuPreset> = {
       gun: 'gatling',
       bomb: 'gemini',
       pod: 'spider',
-      legs: 'formula'
+      legs: 'formula',
+      paint: 'emerald'
     },
     preferredRangeMin: 3.8,
     preferredRangeMax: 8.2,
@@ -650,12 +1158,64 @@ export const CPU_PRESETS: Record<CpuPresetId, CpuPreset> = {
       gun: 'sniper',
       bomb: 'freeze',
       pod: 'satellite',
-      legs: 'highjump'
+      legs: 'highjump',
+      paint: 'cobalt'
     },
     preferredRangeMin: 9.0,
     preferredRangeMax: 14.5,
     aggression: 0.58,
     evadeSkill: 0.75
+  },
+  juggernaut: {
+    id: 'juggernaut',
+    name: 'Iron Juggernaut (Tanque)',
+    description: 'Metal Grappler + Dragon Flame + Shockwave Bomb + Wall Pod + Stabilizer Legs.',
+    loadout: {
+      body: 'grappler',
+      gun: 'flame',
+      bomb: 'shockwave',
+      pod: 'wall',
+      legs: 'stabilizer',
+      paint: 'solar'
+    },
+    preferredRangeMin: 3.2,
+    preferredRangeMax: 7.4,
+    aggression: 0.78,
+    evadeSkill: 0.55
+  },
+  valkyrie: {
+    id: 'valkyrie',
+    name: 'Sky Valkyrie (Aéreo)',
+    description: 'Aerial Beauty + Wave Pulse + Tomahawk Bomb + Dolphin Pod + Feather Legs.',
+    loadout: {
+      body: 'beauty',
+      gun: 'wave',
+      bomb: 'tomahawk',
+      pod: 'dolphin',
+      legs: 'feather',
+      paint: 'factory'
+    },
+    preferredRangeMin: 6.5,
+    preferredRangeMax: 12.2,
+    aggression: 0.72,
+    evadeSkill: 0.82
+  },
+  trickster: {
+    id: 'trickster',
+    name: 'Phantom Trickster (Tático)',
+    description: 'Trick Flyer + 3-Way Spread + Geo Trap + Twin Pod + Booster Legs.',
+    loadout: {
+      body: 'flyer',
+      gun: 'spread',
+      bomb: 'geotrap',
+      pod: 'twin',
+      legs: 'booster',
+      paint: 'crimson'
+    },
+    preferredRangeMin: 5.0,
+    preferredRangeMax: 10.5,
+    aggression: 0.76,
+    evadeSkill: 0.8
   }
 };
 

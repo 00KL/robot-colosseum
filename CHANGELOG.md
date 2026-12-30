@@ -15,6 +15,13 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - 6 modelos `.glb` de Body (`body-shining`, `body-raider`, `body-vanisher`, `body-grappler`, `body-beauty`, `body-flyer`), 6 modelos acopláveis de Gun (`gun-basic`, `gun-gatling`, `gun-sniper`, `gun-spread`, `gun-flame`, `gun-wave`) e 6 modelos acopláveis de Legs (`legs-standard`, `legs-highjump`, `legs-formula`, `legs-feather`, `legs-stabilizer`, `legs-booster`) em `public/models/`.
 - 5 esquemas de pintura dinâmica (`PAINT_SCHEMES`: `factory`, `cobalt`, `crimson`, `emerald`, `solar`) e montagem 3D com cache e clonagem independente de materiais em `src/render/assetLoader.ts`.
 - Animador procedural articulado (`src/render/roboAnimator.ts`) com amortecimento exponencial suave: respiração em idle com *head-tracking* limitado a ±35°, corrida e *strafe* direcional com contra-balanço de pernas/braços/torso, salto/queda/compressão de aterrissagem, postura aerodinâmica de Air Dash com abertura de asas e pulso de `thruster_glow`, recuo articulado de armas e interpolação progressiva de *get-up* nos primeiros 18 frames do Rebirth.
+- Arsenal expandido para **6 opções por categoria** na simulação determinística 60 Hz (`src/config/parts.ts` e `src/sim/simulation.ts`):
+  - **6 Bodies:** adicionados *Metal Grappler* (1220 HP, alto `downThreshold` e resistência a knockback), *Aerial Beauty* (2 Air Dashes consecutivos + gravidade de queda suavizada) e *Trick Flyer* (curvatura vetorial durante o Air Dash ativo).
+  - **6 Guns:** adicionadas *3-Way Spread Gun* (3 projéteis simultâneos em leque), *Dragon Flame Gun* (rajada térmica curta em arco) e *Wave Pulse Gun* (pulsos largos de zona).
+  - **6 Bombs:** adicionadas *Shockwave Bomb* (onda rasteira expansiva pulável), *Tomahawk Bomb* (arco raso e veloz) e *Geo Trap Bomb* (mina armada de proximidade no piso).
+  - **6 Pods:** adicionados *Dolphin Pod* (avanço em quiques rítmicos), *Wall Barrier Pod* (cortina vertical de energia bloqueadora com dano de contato) e *Twin Flank Pod* (2 mini-pods simultâneos flanqueando).
+  - **6 Legs:** adicionadas *Feather Legs* (menor gravidade de queda e maior aceleração aérea), *Stabilizer Legs* (menor recuo, menor landing lag e maior resistência a knockback) e *Booster Legs* (maior velocidade/duração de Air Dash e menor cooldown).
+- IA expandida para **6 presets de CPU** (*Strike Rival*, *Raider Blitz*, *Holosseum Ace*, *Iron Juggernaut*, *Sky Valkyrie*, *Phantom Trickster*) com evasão ativa de ondas `shockwave`, minas `geotrap` e barreiras `wall` (`src/sim/ai.ts`).
 
 ## [0.1.0] - 2026-12-30
 

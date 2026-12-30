@@ -1,7 +1,14 @@
 import { AI, SIMULATION } from '../config/physics';
 import { CPU_PRESETS, PODS, type CpuPresetId } from '../config/parts';
 import { lengthXZ, pointNearObstacleXZ, segmentBlockedByObstacleXZ } from './math';
-import type { BombProjectile, GunProjectile, InputFrame, PodEntity, RoboState } from './types';
+import type {
+  BlastZone,
+  BombProjectile,
+  GunProjectile,
+  InputFrame,
+  PodEntity,
+  RoboState
+} from './types';
 
 export class BasicAIController {
   private presetId: CpuPresetId;
@@ -34,7 +41,8 @@ export class BasicAIController {
     target: RoboState,
     guns: readonly GunProjectile[],
     bombs: readonly BombProjectile[],
-    pods: readonly PodEntity[]
+    pods: readonly PodEntity[],
+    blasts: readonly BlastZone[] = []
   ): InputFrame {
     const input: InputFrame = {
       moveX: 0,
@@ -82,10 +90,11 @@ export class BasicAIController {
     let moveX = toTargetX * forwardFactor + perpX * 0.85;
     let moveZ = toTargetZ * forwardFactor + perpZ * 0.85;
 
-    // 2. Threat detection (incoming shots, bombs, or pods)
+    // 2. Threat detection (incoming shots, bombs, geotrap mines, pods, shockwaves, walls)
     let threatX = 0;
     let threatZ = 0;
     let hasThreat = false;
+    let mustJumpShockwave = false;
 
     for (const g of guns) {
       if (g.ownerId === self.id) continue;
@@ -108,10 +117,17 @@ export class BasicAIController {
       const bx = b.pos.x - self.pos.x;
       const bz = b.pos.z - self.pos.z;
       const bd = lengthXZ(bx, bz);
-      if (bd < AI.THREAT_DETECT_RADIUS + b.blastRadius * 0.5) {
+      const detectR =
+        b.isGeoTrap && b.trapState !== 'flying'
+          ? b.trapTriggerRadius + AI.GEOTRAP_AVOID_MARGIN
+          : AI.THREAT_DETECT_RADIUS + b.blastRadius * 0.5;
+      if (bd < detectR) {
         threatX += bx / Math.max(bd, SIMULATION.EPSILON);
         threatZ += bz / Math.max(bd, SIMULATION.EPSILON);
         hasThreat = true;
+        if (b.isGeoTrap && b.trapState === 'armed' && bd < b.trapTriggerRadius + 0.65 && self.grounded) {
+          mustJumpShockwave = true;
+        }
       }
     }
 
@@ -125,6 +141,27 @@ export class BasicAIController {
         threatZ += pz / Math.max(pd, SIMULATION.EPSILON);
         hasThreat = true;
       }
+    }
+
+    for (const bl of blasts) {
+      if (bl.ownerId === self.id) continue;
+      const bx = bl.pos.x - self.pos.x;
+      const bz = bl.pos.z - self.pos.z;
+      const bd = lengthXZ(bx, bz);
+      if (bl.shape === 'shockwave' && bd < bl.radius + AI.SHOCKWAVE_JUMP_MARGIN) {
+        mustJumpShockwave = true;
+        threatX += bx / Math.max(bd, SIMULATION.EPSILON);
+        threatZ += bz / Math.max(bd, SIMULATION.EPSILON);
+        hasThreat = true;
+      } else if (bl.shape === 'wall' && bd < bl.halfWidth + AI.WALL_AVOID_MARGIN) {
+        threatX += bx / Math.max(bd, SIMULATION.EPSILON);
+        threatZ += bz / Math.max(bd, SIMULATION.EPSILON);
+        hasThreat = true;
+      }
+    }
+
+    if (mustJumpShockwave && self.grounded) {
+      input.jumpPressed = true;
     }
 
     if (hasThreat) {

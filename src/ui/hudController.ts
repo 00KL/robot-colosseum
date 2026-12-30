@@ -234,7 +234,10 @@ export class HudController {
     const gunMax = GUNS[robo.loadout.gun].cooldownFrames;
     const bombMax = BOMBS[robo.loadout.bomb].cooldownFrames;
     const podMax = PODS[robo.loadout.pod].cooldownFrames;
-    const dashMax = BODIES[robo.loadout.body].dashCooldownFrames;
+    const dashMax = Math.max(
+      1,
+      Math.round(BODIES[robo.loadout.body].dashCooldownFrames * LEGS[robo.loadout.legs].dashCooldownMult)
+    );
 
     cdEls.gun.style.width = `${(1 - robo.gunCooldown / Math.max(gunMax, 1)) * 100}%`;
     cdEls.bomb.style.width = `${(1 - robo.bombCooldown / Math.max(bombMax, 1)) * 100}%`;

@@ -50,13 +50,19 @@ export class ArenaRenderer {
 
   // Shared lightweight geometries
   private gunGeom = new THREE.CapsuleGeometry(0.14, 0.42, 4, 8);
+  private gunWaveGeom = new THREE.TorusGeometry(0.28, 0.08, 6, 14);
+  private gunFlameGeom = new THREE.DodecahedronGeometry(0.26, 0);
   private gunTrailGeom = new THREE.ConeGeometry(0.12, RENDER.GUN_TRAIL_LENGTH, 6, 1, true);
   private bombGeom = new THREE.SphereGeometry(0.32, 12, 10);
   private bombTrailGeom = new THREE.SphereGeometry(0.14, 8, 6);
   private seekerPodGeom = new THREE.OctahedronGeometry(0.36, 0);
   private spiderPodGeom = new THREE.CylinderGeometry(0.36, 0.42, 0.24, 6);
   private satPodGeom = new THREE.TorusGeometry(0.34, 0.1, 8, 14);
+  private dolphinPodGeom = new THREE.ConeGeometry(0.32, 0.68, 6);
+  private wallPodGeom = new THREE.BoxGeometry(0.56, 0.4, 0.26);
   private blastGeom = new THREE.SphereGeometry(1, 16, 12);
+  private shockwaveGeom = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true);
+  private wallBlastGeom = new THREE.BoxGeometry(1, 1, COMBAT.WALL_BARRIER_THICKNESS);
   private ghostGeom = new THREE.CapsuleGeometry(0.36, 0.72, 4, 8);
   private shadowGeom = new THREE.CircleGeometry(0.72, 18);
   private dangerRingGeom = new THREE.RingGeometry(0.84, 1.0, 28);
@@ -93,6 +99,7 @@ export class ArenaRenderer {
 
     this.gunGeom.rotateX(Math.PI * 0.5);
     this.gunTrailGeom.rotateX(-Math.PI * 0.5);
+    this.dolphinPodGeom.rotateX(Math.PI * 0.5);
     this.shadowGeom.rotateX(-Math.PI * 0.5);
     this.dangerRingGeom.rotateX(-Math.PI * 0.5);
 
@@ -590,8 +597,14 @@ export class ArenaRenderer {
       let group = this.gunMeshes.get(g.id);
       if (!group) {
         group = new THREE.Group();
+        const coreGeom =
+          g.kind === 'wave'
+            ? this.gunWaveGeom
+            : g.kind === 'flame'
+              ? this.gunFlameGeom
+              : this.gunGeom;
         const core = new THREE.Mesh(
-          this.gunGeom,
+          coreGeom,
           new THREE.MeshBasicMaterial({ color: g.color })
         );
         const trail = new THREE.Mesh(
@@ -691,21 +704,30 @@ export class ArenaRenderer {
         this.bombMeshes.set(b.id, entry);
       }
       entry.mesh.position.set(b.pos.x, b.pos.y, b.pos.z);
-      entry.mesh.rotation.x += 0.14;
-      entry.mesh.rotation.z += 0.11;
-
-      // Trailing luminous arc beads behind the bomb
-      for (let k = 0; k < entry.trailBeads.length; k++) {
-        const dtBack = (k + 1) * RENDER.BOMB_TRAIL_SPACING;
-        const bx = b.pos.x - b.vel.x * dtBack;
-        const by = Math.max(
-          0.08,
-          b.pos.y - b.vel.y * dtBack - 0.5 * b.gravity * dtBack * dtBack
-        );
-        const bz = b.pos.z - b.vel.z * dtBack;
-        const bead = entry.trailBeads[k];
-        bead.position.set(bx, by, bz);
-        bead.scale.setScalar(1 - k * 0.18);
+      if (b.isGeoTrap && b.trapState !== 'flying') {
+        entry.mesh.scale.set(1.15, 0.45, 1.15);
+        entry.mesh.rotation.y += 0.08;
+        for (const bead of entry.trailBeads) {
+          bead.visible = false;
+        }
+      } else {
+        entry.mesh.scale.setScalar(1);
+        entry.mesh.rotation.x += 0.14;
+        entry.mesh.rotation.z += 0.11;
+        // Trailing luminous arc beads behind the bomb
+        for (let k = 0; k < entry.trailBeads.length; k++) {
+          const dtBack = (k + 1) * RENDER.BOMB_TRAIL_SPACING;
+          const bx = b.pos.x - b.vel.x * dtBack;
+          const by = Math.max(
+            0.08,
+            b.pos.y - b.vel.y * dtBack - 0.5 * b.gravity * dtBack * dtBack
+          );
+          const bz = b.pos.z - b.vel.z * dtBack;
+          const bead = entry.trailBeads[k];
+          bead.visible = true;
+          bead.position.set(bx, by, bz);
+          bead.scale.setScalar(1 - k * 0.18);
+        }
       }
 
       const surfaceY = this.getSurfaceHeightAt(b.pos.x, b.pos.z, b.pos.y);
@@ -713,7 +735,9 @@ export class ArenaRenderer {
       entry.shadow.scale.setScalar(0.5);
 
       entry.dangerRing.position.set(b.pos.x, surfaceY + 0.04, b.pos.z);
-      entry.dangerRing.scale.setScalar(b.blastRadius);
+      entry.dangerRing.scale.setScalar(
+        b.isGeoTrap && b.trapState !== 'flying' ? b.trapTriggerRadius : b.blastRadius
+      );
       (entry.dangerRing.material as THREE.MeshBasicMaterial).opacity = pulse;
     }
 
@@ -746,11 +770,15 @@ export class ArenaRenderer {
       let entry = this.podMeshes.get(p.id);
       if (!entry) {
         const geom =
-          p.behavior === 'seeker'
+          p.behavior === 'seeker' || p.behavior === 'twin'
             ? this.seekerPodGeom
             : p.behavior === 'spider'
               ? this.spiderPodGeom
-              : this.satPodGeom;
+              : p.behavior === 'dolphin'
+                ? this.dolphinPodGeom
+                : p.behavior === 'wall'
+                  ? this.wallPodGeom
+                  : this.satPodGeom;
         const mesh = new THREE.Mesh(
           geom,
           new THREE.MeshStandardMaterial({
@@ -821,12 +849,20 @@ export class ArenaRenderer {
       activeIds.add(b.id);
       let mesh = this.blastMeshes.get(b.id);
       if (!mesh) {
+        const geom =
+          b.shape === 'shockwave'
+            ? this.shockwaveGeom
+            : b.shape === 'wall'
+              ? this.wallBlastGeom
+              : this.blastGeom;
         mesh = new THREE.Mesh(
-          this.blastGeom,
+          geom,
           new THREE.MeshBasicMaterial({
             color: b.color,
             transparent: true,
             opacity: 0.62,
+            side: b.shape === 'sphere' ? THREE.FrontSide : THREE.DoubleSide,
+            blending: b.shape === 'wall' ? THREE.AdditiveBlending : THREE.NormalBlending,
             depthWrite: false
           })
         );
@@ -834,11 +870,30 @@ export class ArenaRenderer {
         this.blastMeshes.set(b.id, mesh);
       }
       const progress = 1 - b.remainingFrames / Math.max(b.totalFrames, 1);
-      const radiusScale = b.radius * (0.45 + 0.6 * Math.sin(Math.min(1, progress * 1.4) * Math.PI * 0.5));
-      mesh.position.set(b.pos.x, b.pos.y, b.pos.z);
-      mesh.scale.setScalar(radiusScale);
       const mat = mesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.pow(Math.max(0, 1 - progress), COMBAT.BLAST_VISUAL_FADE_POWER) * 0.68;
+
+      if (b.shape === 'shockwave') {
+        const curRadius =
+          b.radius *
+          (COMBAT.SHOCKWAVE_MIN_RADIUS_RATIO +
+            (1 - COMBAT.SHOCKWAVE_MIN_RADIUS_RATIO) * Math.min(1, progress * 1.15));
+        mesh.position.set(b.pos.x, b.pos.y + b.height * 0.45, b.pos.z);
+        mesh.scale.set(curRadius, b.height * (1 - progress * 0.45), curRadius);
+        mat.opacity = Math.pow(Math.max(0, 1 - progress), COMBAT.BLAST_VISUAL_FADE_POWER) * 0.72;
+      } else if (b.shape === 'wall') {
+        const openScale = Math.min(1, progress * 6.5);
+        mesh.position.set(b.pos.x, b.pos.y + b.height * 0.5 * openScale, b.pos.z);
+        mesh.rotation.set(0, b.yaw, 0);
+        mesh.scale.set(b.halfWidth * 2, b.height * openScale, 1);
+        const fadeOut = b.remainingFrames < 18 ? b.remainingFrames / 18 : 1;
+        mat.opacity = 0.46 * fadeOut;
+      } else {
+        const radiusScale =
+          b.radius * (0.45 + 0.6 * Math.sin(Math.min(1, progress * 1.4) * Math.PI * 0.5));
+        mesh.position.set(b.pos.x, b.pos.y, b.pos.z);
+        mesh.scale.setScalar(radiusScale);
+        mat.opacity = Math.pow(Math.max(0, 1 - progress), COMBAT.BLAST_VISUAL_FADE_POWER) * 0.68;
+      }
     }
 
     for (const [id, mesh] of this.blastMeshes) {

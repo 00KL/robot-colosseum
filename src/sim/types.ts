@@ -1,4 +1,4 @@
-import type { Loadout } from '../config/parts';
+import type { Loadout, PodBehavior } from '../config/parts';
 
 export interface Vec3 {
   x: number;
@@ -72,10 +72,12 @@ export interface RoboState {
 export interface GunProjectile {
   id: number;
   ownerId: 0 | 1;
+  kind: 'bolt' | 'flame' | 'wave';
   pos: Vec3;
   vel: Vec3;
   speed: number;
   radius: number;
+  arcGravity: number;
   ttl: number;
   maxTurnRateRadPerTick: number;
   damage: number;
@@ -95,8 +97,15 @@ export interface BombProjectile {
   radius: number;
   flightFrames: number;
   maxFlightFrames: number;
+  blastShape: 'sphere' | 'shockwave';
+  shockwaveHeight: number;
   blastRadius: number;
   blastDurationFrames: number;
+  isGeoTrap: boolean;
+  trapState: 'flying' | 'arming' | 'armed';
+  trapTimer: number;
+  trapLifeFrames: number;
+  trapTriggerRadius: number;
   damage: number;
   downPower: number;
   knockbackSpeed: number;
@@ -109,7 +118,7 @@ export interface BombProjectile {
 export interface PodEntity {
   id: number;
   ownerId: 0 | 1;
-  behavior: 'seeker' | 'spider' | 'satellite';
+  behavior: PodBehavior;
   phase: 'launching' | 'active';
   pos: Vec3;
   vel: Vec3;
@@ -118,10 +127,14 @@ export interface PodEntity {
   lifeTimer: number;
   moveSpeed: number;
   turnRateRadPerTick: number;
+  bounceVelocityY: number;
   triggerRadius: number;
   podRadius: number;
   blastRadius: number;
   blastDurationFrames: number;
+  wallWidth: number;
+  wallHeight: number;
+  wallDurationFrames: number;
   pulseIntervalFrames: number;
   pulsesRemaining: number;
   pulseTimer: number;
@@ -133,11 +146,17 @@ export interface PodEntity {
   color: number;
 }
 
+export type BlastShape = 'sphere' | 'shockwave' | 'wall';
+
 export interface BlastZone {
   id: number;
   ownerId: 0 | 1;
+  shape: BlastShape;
   pos: Vec3;
+  yaw: number;
   radius: number;
+  halfWidth: number;
+  height: number;
   remainingFrames: number;
   totalFrames: number;
   damage: number;

@@ -341,7 +341,7 @@ export class ArenaSimulation {
         robo.vel.y *= 0.5;
         if (robo.dashPhaseTimer <= 0) {
           robo.dashPhase = 'active';
-          robo.dashPhaseTimer = body.dashActiveFrames;
+          robo.dashPhaseTimer = Math.max(1, Math.round(body.dashActiveFrames * legs.dashDurationMult));
           const speed = body.dashSpeed * legs.dashSpeedMult * slowScale;
           robo.vel.x = robo.dashDirX * speed;
           robo.vel.z = robo.dashDirZ * speed;
@@ -355,6 +355,17 @@ export class ArenaSimulation {
           });
         }
       } else if (robo.dashPhase === 'active') {
+        // Trick Flyer vectored steering during active Air Dash frames
+        if (body.dashTurnRateRadPerTick > 0 && moveMag > SIMULATION.EPSILON) {
+          const steered = rotateToward3D(
+            { x: robo.dashDirX, y: 0, z: robo.dashDirZ },
+            { x: moveX / moveMag, y: 0, z: moveZ / moveMag },
+            body.dashTurnRateRadPerTick
+          );
+          const sLen = Math.max(lengthXZ(steered.x, steered.z), SIMULATION.EPSILON);
+          robo.dashDirX = steered.x / sLen;
+          robo.dashDirZ = steered.z / sLen;
+        }
         const speed = body.dashSpeed * legs.dashSpeedMult * slowScale;
         robo.vel.x = robo.dashDirX * speed;
         robo.vel.z = robo.dashDirZ * speed;
@@ -378,7 +389,8 @@ export class ArenaSimulation {
         robo.vel.z *= 0.86;
         if (robo.dashPhaseTimer <= 0) {
           robo.dashPhase = 'none';
-          robo.dashCooldown = body.dashCooldownFrames;
+          const effectiveDashCd = Math.max(1, Math.round(body.dashCooldownFrames * legs.dashCooldownMult));
+          robo.dashCooldown = robo.airDashesUsed < body.maxAirDashes ? 0 : effectiveDashCd;
         }
       }
     } else {
@@ -416,7 +428,10 @@ export class ArenaSimulation {
 
     // Custom gravity (asymmetric rise vs. fall, reduced during dash active frames)
     if (!robo.grounded) {
-      let gravity = robo.vel.y > 0 ? PHYSICS.GRAVITY_RISE * legs.riseGravityMult : PHYSICS.GRAVITY_FALL;
+      let gravity =
+        robo.vel.y > 0
+          ? PHYSICS.GRAVITY_RISE * legs.riseGravityMult
+          : PHYSICS.GRAVITY_FALL * body.fallGravityMult * legs.fallGravityMult;
       if (robo.dashPhase === 'active') {
         gravity *= PHYSICS.GRAVITY_DASH_SCALE;
       }
@@ -443,11 +458,12 @@ export class ArenaSimulation {
     if (robo.grounded && !prevGrounded) {
       robo.airJumpsUsed = 0;
       robo.airDashesUsed = 0;
+      const effectiveDashCd = Math.max(1, Math.round(body.dashCooldownFrames * legs.dashCooldownMult));
       if (robo.dashPhase === 'active' || robo.dashPhase === 'recovery') {
         robo.dashPhase = 'none';
-        robo.dashCooldown = Math.max(robo.dashCooldown, body.dashCooldownFrames);
+        robo.dashCooldown = Math.max(robo.dashCooldown, effectiveDashCd);
       }
-      robo.landingLagFrames = PHYSICS.LANDING_LAG_FRAMES;
+      robo.landingLagFrames = Math.max(1, Math.round(PHYSICS.LANDING_LAG_FRAMES * legs.landingLagMult));
       if (prevVy <= -VFX.LAND_MIN_FALL_SPEED) {
         const intensity = clamp(Math.abs(prevVy) / 14, 0.75, 1.35);
         this.events.vfx.push({
@@ -588,9 +604,8 @@ export class ArenaSimulation {
   }
 
   private spawnGunShot(robo: RoboState, opponent: RoboState): void {
-    if (this.guns.length >= COMBAT.MAX_ACTIVE_PROJECTILES) return;
-
     const gun = GUNS[robo.loadout.gun];
+    const legs = LEGS[robo.loadout.legs];
     const sinY = Math.sin(robo.facingYaw);
     const cosY = Math.cos(robo.facingYaw);
     const rightX = cosY;
@@ -610,48 +625,54 @@ export class ArenaSimulation {
 
     const rawDir = normalize3D({
       x: targetCenter.x - spawnPos.x,
-      y: targetCenter.y - spawnPos.y,
+      y: targetCenter.y - spawnPos.y + (gun.arcGravity > 0 ? 0.14 : 0),
       z: targetCenter.z - spawnPos.z
     });
 
-    // Deterministic micro-spread across burst shots
+    // Deterministic micro-spread across burst shots + simultaneous fan pellets (e.g. 3-Way Spread)
     const shotIndex = gun.burstCount - robo.gunBurstRemaining;
-    const spreadOffset =
-      gun.spreadRad > 0
-        ? (((shotIndex % 3) - 1) * gun.spreadRad)
-        : 0;
-    const cosS = Math.cos(spreadOffset);
-    const sinS = Math.sin(spreadOffset);
-    const dir: Vec3 = normalize3D({
-      x: rawDir.x * cosS - rawDir.z * sinS,
-      y: rawDir.y,
-      z: rawDir.x * sinS + rawDir.z * cosS
-    });
+    const burstSpread = gun.spreadRad > 0 ? ((shotIndex % 3) - 1) * gun.spreadRad : 0;
 
-    this.guns.push({
-      id: this.nextEntityId++,
-      ownerId: robo.id,
-      pos: spawnPos,
-      vel: {
-        x: dir.x * gun.projectileSpeed,
-        y: dir.y * gun.projectileSpeed,
-        z: dir.z * gun.projectileSpeed
-      },
-      speed: gun.projectileSpeed,
-      radius: gun.projectileRadius,
-      ttl: gun.ttlFrames,
-      maxTurnRateRadPerTick: gun.maxTurnRateRadPerTick,
-      damage: gun.damage,
-      downPower: gun.downPower,
-      knockbackSpeed: gun.knockbackSpeed,
-      knockbackUp: gun.knockbackUp,
-      instantKnockdown: gun.instantKnockdown,
-      color: gun.color
-    });
+    for (let p = 0; p < gun.pelletsPerShot; p++) {
+      if (this.guns.length >= COMBAT.MAX_ACTIVE_PROJECTILES) break;
+      const pelletRatio = gun.pelletsPerShot === 1 ? 0 : p / (gun.pelletsPerShot - 1) - 0.5;
+      const totalAngle = burstSpread + pelletRatio * gun.pelletFanRad * 2;
+      const cosS = Math.cos(totalAngle);
+      const sinS = Math.sin(totalAngle);
+      const dir: Vec3 = normalize3D({
+        x: rawDir.x * cosS - rawDir.z * sinS,
+        y: rawDir.y,
+        z: rawDir.x * sinS + rawDir.z * cosS
+      });
 
-    // Recoil push & procedural arm kickback
-    robo.vel.x -= dir.x * gun.recoilImpulse;
-    robo.vel.z -= dir.z * gun.recoilImpulse;
+      this.guns.push({
+        id: this.nextEntityId++,
+        ownerId: robo.id,
+        kind: gun.projectileKind,
+        pos: { ...spawnPos },
+        vel: {
+          x: dir.x * gun.projectileSpeed,
+          y: dir.y * gun.projectileSpeed,
+          z: dir.z * gun.projectileSpeed
+        },
+        speed: gun.projectileSpeed,
+        radius: gun.projectileRadius,
+        arcGravity: gun.arcGravity,
+        ttl: gun.ttlFrames,
+        maxTurnRateRadPerTick: gun.maxTurnRateRadPerTick,
+        damage: gun.damage,
+        downPower: gun.downPower,
+        knockbackSpeed: gun.knockbackSpeed,
+        knockbackUp: gun.knockbackUp,
+        instantKnockdown: gun.instantKnockdown,
+        color: gun.color
+      });
+    }
+
+    // Recoil push scaled by Legs stabilizer & procedural arm kickback
+    const recoil = gun.recoilImpulse * legs.recoilMult;
+    robo.vel.x -= rawDir.x * recoil;
+    robo.vel.z -= rawDir.z * recoil;
     robo.recoilAmount = 1.0;
     this.events.muzzleFlashOwner.push(robo.id);
   }
@@ -669,9 +690,13 @@ export class ArenaSimulation {
     const dist = Math.max(lengthXZ(dx, dz), SIMULATION.EPSILON);
     const baseYaw = Math.atan2(dx, dz);
 
-    // Ballistic speed tuned to reach opponent nicely over low obstacles
+    // Ballistic speed tuned to reach opponent over low obstacles (or flat/fast for Tomahawk)
     const flightTimeEst = (2 * bomb.launchArcY) / Math.max(bomb.gravity, 1);
-    const desiredHorizSpeed = clamp(dist / Math.max(flightTimeEst, 0.35), bomb.launchSpeed * 0.55, bomb.launchSpeed * 1.15);
+    const desiredHorizSpeed = clamp(
+      dist / Math.max(flightTimeEst, 0.35),
+      bomb.launchSpeed * 0.65,
+      bomb.launchSpeed * 1.15
+    );
 
     for (let i = 0; i < bomb.count; i++) {
       const offsetRatio = bomb.count === 1 ? 0 : i / (bomb.count - 1) - 0.5;
@@ -689,8 +714,15 @@ export class ArenaSimulation {
         radius: bomb.projectileRadius,
         flightFrames: 0,
         maxFlightFrames: bomb.maxFlightFrames,
+        blastShape: bomb.blastShape,
+        shockwaveHeight: bomb.shockwaveHeight,
         blastRadius: bomb.blastRadius,
         blastDurationFrames: bomb.blastDurationFrames,
+        isGeoTrap: bomb.isGeoTrap,
+        trapState: 'flying',
+        trapTimer: bomb.trapArmFrames,
+        trapLifeFrames: bomb.trapLifeFrames,
+        trapTriggerRadius: bomb.trapTriggerRadius,
         damage: bomb.damage,
         downPower: bomb.downPower,
         knockbackSpeed: bomb.knockbackSpeed,
@@ -709,48 +741,64 @@ export class ArenaSimulation {
     const rightX = cosY;
     const rightZ = -sinY;
 
-    // Slight lateral launch offset so pods fan around cover nicely
-    const lateralSign = this.countActivePods(robo.id) % 2 === 0 ? 1 : -1;
-    const spawnPos: Vec3 = {
-      x: robo.pos.x + rightX * 0.5 * lateralSign,
-      y: robo.pos.y + COMBAT.POD_SPAWN_Y,
-      z: robo.pos.z + rightZ * 0.5 * lateralSign
-    };
+    const existingCount = this.countActivePods(robo.id);
+    const canSpawn = Math.min(pod.spawnCount, Math.max(1, pod.maxActive - existingCount));
 
-    const toOppX = opponent.pos.x - spawnPos.x;
-    const toOppZ = opponent.pos.z - spawnPos.z;
-    const yaw = Math.atan2(toOppX, toOppZ);
+    for (let i = 0; i < canSpawn; i++) {
+      const lateralSign =
+        canSpawn > 1
+          ? i % 2 === 0
+            ? 1
+            : -1
+          : existingCount % 2 === 0
+            ? 1
+            : -1;
+      const spreadScale = pod.behavior === 'twin' ? COMBAT.TWIN_POD_LATERAL_SPREAD : 0.45;
+      const spawnPos: Vec3 = {
+        x: robo.pos.x + rightX * 0.55 * lateralSign,
+        y: robo.pos.y + COMBAT.POD_SPAWN_Y,
+        z: robo.pos.z + rightZ * 0.55 * lateralSign
+      };
 
-    this.pods.push({
-      id: this.nextEntityId++,
-      ownerId: robo.id,
-      behavior: pod.behavior,
-      phase: 'launching',
-      pos: spawnPos,
-      vel: {
-        x: (sinY * 0.8 + rightX * 0.45 * lateralSign) * pod.launchSpeed,
-        y: pod.launchUp,
-        z: (cosY * 0.8 + rightZ * 0.45 * lateralSign) * pod.launchSpeed
-      },
-      yaw,
-      phaseTimer: pod.armFrames,
-      lifeTimer: pod.lifeFrames,
-      moveSpeed: pod.moveSpeed,
-      turnRateRadPerTick: pod.turnRateRadPerTick,
-      triggerRadius: pod.triggerRadius,
-      podRadius: pod.podRadius,
-      blastRadius: pod.blastRadius,
-      blastDurationFrames: pod.blastDurationFrames,
-      pulseIntervalFrames: pod.pulseIntervalFrames,
-      pulsesRemaining: pod.pulseCount,
-      pulseTimer: Math.max(10, Math.floor(pod.pulseIntervalFrames * 0.5)),
-      pulseSpeed: pod.pulseSpeed,
-      damage: pod.damage,
-      downPower: pod.downPower,
-      knockbackSpeed: pod.knockbackSpeed,
-      knockbackUp: pod.knockbackUp,
-      color: pod.color
-    });
+      const toOppX = opponent.pos.x - spawnPos.x;
+      const toOppZ = opponent.pos.z - spawnPos.z;
+      const yaw = Math.atan2(toOppX, toOppZ);
+
+      this.pods.push({
+        id: this.nextEntityId++,
+        ownerId: robo.id,
+        behavior: pod.behavior,
+        phase: 'launching',
+        pos: spawnPos,
+        vel: {
+          x: (sinY * 0.78 + rightX * spreadScale * lateralSign) * pod.launchSpeed,
+          y: pod.launchUp,
+          z: (cosY * 0.78 + rightZ * spreadScale * lateralSign) * pod.launchSpeed
+        },
+        yaw,
+        phaseTimer: pod.armFrames,
+        lifeTimer: pod.lifeFrames,
+        moveSpeed: pod.moveSpeed,
+        turnRateRadPerTick: pod.turnRateRadPerTick,
+        bounceVelocityY: pod.bounceVelocityY,
+        triggerRadius: pod.triggerRadius,
+        podRadius: pod.podRadius,
+        blastRadius: pod.blastRadius,
+        blastDurationFrames: pod.blastDurationFrames,
+        wallWidth: pod.wallWidth,
+        wallHeight: pod.wallHeight,
+        wallDurationFrames: pod.wallDurationFrames,
+        pulseIntervalFrames: pod.pulseIntervalFrames,
+        pulsesRemaining: pod.pulseCount,
+        pulseTimer: Math.max(10, Math.floor(pod.pulseIntervalFrames * 0.5)),
+        pulseSpeed: pod.pulseSpeed,
+        damage: pod.damage,
+        downPower: pod.downPower,
+        knockbackSpeed: pod.knockbackSpeed,
+        knockbackUp: pod.knockbackUp,
+        color: pod.color
+      });
+    }
   }
 
   private countActivePods(ownerId: 0 | 1): number {
@@ -808,6 +856,10 @@ export class ArenaSimulation {
         g.vel.z = newDir.z * g.speed;
       }
 
+      if (g.arcGravity > 0) {
+        g.vel.y -= g.arcGravity * dt;
+      }
+
       g.pos.x += g.vel.x * dt;
       g.pos.y += g.vel.y * dt;
       g.pos.z += g.vel.z * dt;
@@ -824,6 +876,23 @@ export class ArenaSimulation {
         }
       }
       if (hitObs) continue;
+
+      // Check collision against enemy Wall Barrier Pod curtains
+      let blockedByWall = false;
+      for (const blast of this.blasts) {
+        if (blast.shape !== 'wall' || blast.ownerId === g.ownerId) continue;
+        if (this.pointInsideWallBlast(g.pos, g.radius, blast)) {
+          blockedByWall = true;
+          this.events.vfx.push({
+            kind: 'hit',
+            pos: { ...g.pos },
+            color: blast.color,
+            scale: 0.65
+          });
+          break;
+        }
+      }
+      if (blockedByWall) continue;
 
       // Target hit check
       if (this.checkProjectileHitRobo(g.pos, g.radius, target)) {
@@ -852,38 +921,101 @@ export class ArenaSimulation {
     const kept: BombProjectile[] = [];
 
     for (const b of this.bombs) {
+      const target = this.robos[b.ownerId === 0 ? 1 : 0];
+
+      // Geo Trap armed mine lifecycle on arena floor
+      if (b.isGeoTrap && b.trapState !== 'flying') {
+        b.trapTimer--;
+        let detonateTrap = false;
+        if (b.trapState === 'arming') {
+          if (b.trapTimer <= 0) {
+            b.trapState = 'armed';
+            b.trapTimer = b.trapLifeFrames;
+          }
+        } else {
+          const distXZ = lengthXZ(target.pos.x - b.pos.x, target.pos.z - b.pos.z);
+          const nearEnemy =
+            distXZ <= b.trapTriggerRadius &&
+            target.pos.y < 2.2 &&
+            target.lifeState !== 'down' &&
+            target.lifeState !== 'rebirth';
+          if (nearEnemy || b.trapTimer <= 0) {
+            detonateTrap = true;
+          }
+        }
+
+        if (detonateTrap) {
+          this.spawnBlast({
+            ownerId: b.ownerId,
+            shape: 'sphere',
+            pos: { ...b.pos },
+            yaw: 0,
+            radius: b.blastRadius,
+            halfWidth: 0,
+            height: 0,
+            totalFrames: b.blastDurationFrames,
+            damage: b.damage,
+            downPower: b.downPower,
+            knockbackSpeed: b.knockbackSpeed,
+            knockbackUp: b.knockbackUp,
+            instantKnockdown: b.instantKnockdown,
+            appliesFreeze: b.appliesFreeze,
+            color: b.color
+          });
+          continue;
+        }
+
+        kept.push(b);
+        continue;
+      }
+
       b.flightFrames++;
       b.vel.y -= b.gravity * dt;
       b.pos.x += b.vel.x * dt;
       b.pos.y += b.vel.y * dt;
       b.pos.z += b.vel.z * dt;
 
-      const target = this.robos[b.ownerId === 0 ? 1 : 0];
-      let detonate =
-        b.flightFrames >= b.maxFlightFrames ||
-        b.pos.y <= ARENA.FLOOR_Y + b.radius ||
-        isOutsideArenaWalls(b.pos, b.radius) ||
-        this.checkProjectileHitRobo(b.pos, b.radius, target);
-
-      if (!detonate) {
-        for (const box of ARENA.OBSTACLES) {
-          if (sphereIntersectsBox(b.pos, b.radius, box)) {
-            detonate = true;
-            break;
-          }
+      const hitRobo = this.checkProjectileHitRobo(b.pos, b.radius, target);
+      const hitFloor = b.pos.y <= ARENA.FLOOR_Y + b.radius;
+      const hitWall = isOutsideArenaWalls(b.pos, b.radius);
+      let hitObs = false;
+      for (const box of ARENA.OBSTACLES) {
+        if (sphereIntersectsBox(b.pos, b.radius, box)) {
+          hitObs = true;
+          break;
         }
       }
+
+      // Geo Trap plants itself on the floor when landing instead of detonating immediately
+      if (b.isGeoTrap && !hitRobo && (hitFloor || hitObs || hitWall || b.flightFrames >= b.maxFlightFrames)) {
+        b.pos.x = clamp(b.pos.x, -ARENA.HALF_WIDTH + 0.5, ARENA.HALF_WIDTH - 0.5);
+        b.pos.z = clamp(b.pos.z, -ARENA.HALF_DEPTH + 0.5, ARENA.HALF_DEPTH - 0.5);
+        b.pos.y = ARENA.FLOOR_Y + b.radius * 0.6;
+        b.vel.x = 0;
+        b.vel.y = 0;
+        b.vel.z = 0;
+        b.trapState = 'arming';
+        kept.push(b);
+        continue;
+      }
+
+      const detonate =
+        b.flightFrames >= b.maxFlightFrames || hitFloor || hitWall || hitRobo || hitObs;
 
       if (detonate) {
         const clampedPos: Vec3 = {
           x: clamp(b.pos.x, -ARENA.HALF_WIDTH + 0.3, ARENA.HALF_WIDTH - 0.3),
-          y: Math.max(ARENA.FLOOR_Y + 0.2, b.pos.y),
+          y: b.blastShape === 'shockwave' ? ARENA.FLOOR_Y : Math.max(ARENA.FLOOR_Y + 0.2, b.pos.y),
           z: clamp(b.pos.z, -ARENA.HALF_DEPTH + 0.3, ARENA.HALF_DEPTH - 0.3)
         };
         this.spawnBlast({
           ownerId: b.ownerId,
+          shape: b.blastShape,
           pos: clampedPos,
+          yaw: 0,
           radius: b.blastRadius,
+          halfWidth: 0,
+          height: b.shockwaveHeight,
           totalFrames: b.blastDurationFrames,
           damage: b.damage,
           downPower: b.downPower,
@@ -929,7 +1061,10 @@ export class ArenaSimulation {
       } else {
         const targetCenter: Vec3 = {
           x: target.pos.x,
-          y: p.behavior === 'spider' ? ARENA.FLOOR_Y + p.podRadius : target.pos.y + PHYSICS.ROBO_HEIGHT * 0.5,
+          y:
+            p.behavior === 'spider' || p.behavior === 'dolphin'
+              ? ARENA.FLOOR_Y + p.podRadius
+              : target.pos.y + PHYSICS.ROBO_HEIGHT * 0.5,
           z: target.pos.z
         };
         const toTarget: Vec3 = {
@@ -939,7 +1074,7 @@ export class ArenaSimulation {
         };
         const dist = length3D(toTarget);
 
-        if (p.behavior === 'seeker') {
+        if (p.behavior === 'seeker' || p.behavior === 'twin') {
           const curDir = length3D(p.vel) > SIMULATION.EPSILON ? p.vel : toTarget;
           const nextDir = rotateToward3D(curDir, toTarget, p.turnRateRadPerTick);
           p.vel.x = nextDir.x * p.moveSpeed;
@@ -952,7 +1087,6 @@ export class ArenaSimulation {
 
           for (const box of ARENA.OBSTACLES) {
             if (sphereIntersectsBox(p.pos, p.podRadius, box)) {
-              // Lift slightly over low cover
               p.pos.y = Math.min(ARENA.WALL_HEIGHT - 0.5, p.pos.y + 0.14);
             }
           }
@@ -960,7 +1094,6 @@ export class ArenaSimulation {
             detonate = true;
           }
         } else if (p.behavior === 'spider') {
-          // Drop to floor and chase horizontally around obstacles
           if (p.pos.y > ARENA.FLOOR_Y + p.podRadius) {
             p.vel.y -= PHYSICS.GRAVITY_FALL * dt;
             p.pos.y = Math.max(ARENA.FLOOR_Y + p.podRadius, p.pos.y + p.vel.y * dt);
@@ -978,7 +1111,6 @@ export class ArenaSimulation {
 
           for (const box of ARENA.OBSTACLES) {
             if (sphereIntersectsBox(p.pos, p.podRadius, box)) {
-              // Slide around obstacle edge
               const pushX = p.pos.x - box.x;
               const pushZ = p.pos.z - box.z;
               const pLen = Math.max(lengthXZ(pushX, pushZ), SIMULATION.EPSILON);
@@ -989,8 +1121,53 @@ export class ArenaSimulation {
           if (lengthXZ(toTarget.x, toTarget.z) <= p.triggerRadius && target.pos.y < 1.8 && target.lifeState !== 'down') {
             detonate = true;
           }
+        } else if (p.behavior === 'dolphin') {
+          // Rhythmic bouncing arcs across the floor toward the target
+          p.vel.y -= COMBAT.DOLPHIN_GRAVITY * dt;
+          const flatCur =
+            lengthXZ(p.vel.x, p.vel.z) > SIMULATION.EPSILON
+              ? normalize3D({ x: p.vel.x, y: 0, z: p.vel.z })
+              : normalize3D({ x: toTarget.x, y: 0, z: toTarget.z });
+          const flatTgt = normalize3D({ x: toTarget.x, y: 0, z: toTarget.z });
+          const nextDir = rotateToward3D(flatCur, flatTgt, p.turnRateRadPerTick);
+          p.vel.x = nextDir.x * p.moveSpeed;
+          p.vel.z = nextDir.z * p.moveSpeed;
+          p.pos.x += p.vel.x * dt;
+          p.pos.y += p.vel.y * dt;
+          p.pos.z += p.vel.z * dt;
+          p.yaw = Math.atan2(p.vel.x, p.vel.z);
+
+          if (p.pos.y <= ARENA.FLOOR_Y + p.podRadius) {
+            p.pos.y = ARENA.FLOOR_Y + p.podRadius;
+            p.vel.y = p.bounceVelocityY;
+          }
+          for (const box of ARENA.OBSTACLES) {
+            if (sphereIntersectsBox(p.pos, p.podRadius, box)) {
+              p.vel.y = Math.max(p.vel.y, p.bounceVelocityY * 0.85);
+            }
+          }
+          if (dist <= p.triggerRadius && target.lifeState !== 'down') {
+            detonate = true;
+          }
+        } else if (p.behavior === 'wall') {
+          // Advances briefly then deploys a vertical energy curtain blocking the target
+          const flatCur =
+            lengthXZ(p.vel.x, p.vel.z) > SIMULATION.EPSILON
+              ? normalize3D({ x: p.vel.x, y: 0, z: p.vel.z })
+              : normalize3D({ x: toTarget.x, y: 0, z: toTarget.z });
+          const flatTgt = normalize3D({ x: toTarget.x, y: 0, z: toTarget.z });
+          const nextDir = rotateToward3D(flatCur, flatTgt, p.turnRateRadPerTick);
+          p.vel.x = nextDir.x * p.moveSpeed;
+          p.vel.z = nextDir.z * p.moveSpeed;
+          p.pos.x += p.vel.x * dt;
+          p.pos.z += p.vel.z * dt;
+          p.pos.y = Math.max(ARENA.FLOOR_Y + p.podRadius, p.pos.y - PHYSICS.GRAVITY_RISE * 0.25 * dt);
+          p.yaw = Math.atan2(toTarget.x, toTarget.z);
+
+          if (lengthXZ(toTarget.x, toTarget.z) <= p.triggerRadius || p.lifeTimer <= 1) {
+            detonate = true;
+          }
         } else if (p.behavior === 'satellite') {
-          // Hover slowly and emit homing pulses
           p.vel.x *= 0.92;
           p.vel.y *= 0.92;
           p.vel.z *= 0.92;
@@ -1007,6 +1184,7 @@ export class ArenaSimulation {
             this.guns.push({
               id: this.nextEntityId++,
               ownerId: p.ownerId,
+              kind: 'bolt',
               pos: { ...p.pos },
               vel: {
                 x: pulseDir.x * p.pulseSpeed,
@@ -1015,6 +1193,7 @@ export class ArenaSimulation {
               },
               speed: p.pulseSpeed,
               radius: 0.22,
+              arcGravity: 0,
               ttl: 56,
               maxTurnRateRadPerTick: 0.045,
               damage: p.damage,
@@ -1036,19 +1215,43 @@ export class ArenaSimulation {
       }
 
       if (detonate) {
-        this.spawnBlast({
-          ownerId: p.ownerId,
-          pos: { ...p.pos },
-          radius: p.blastRadius,
-          totalFrames: p.blastDurationFrames,
-          damage: p.damage,
-          downPower: p.downPower,
-          knockbackSpeed: p.knockbackSpeed,
-          knockbackUp: p.knockbackUp,
-          instantKnockdown: false,
-          appliesFreeze: false,
-          color: p.color
-        });
+        if (p.behavior === 'wall') {
+          this.spawnBlast({
+            ownerId: p.ownerId,
+            shape: 'wall',
+            pos: { x: p.pos.x, y: ARENA.FLOOR_Y, z: p.pos.z },
+            yaw: p.yaw,
+            radius: p.wallWidth * 0.5,
+            halfWidth: p.wallWidth * 0.5,
+            height: p.wallHeight,
+            totalFrames: p.wallDurationFrames,
+            damage: p.damage,
+            downPower: p.downPower,
+            knockbackSpeed: p.knockbackSpeed,
+            knockbackUp: p.knockbackUp,
+            instantKnockdown: false,
+            appliesFreeze: false,
+            color: p.color
+          });
+        } else {
+          this.spawnBlast({
+            ownerId: p.ownerId,
+            shape: 'sphere',
+            pos: { ...p.pos },
+            yaw: 0,
+            radius: p.blastRadius,
+            halfWidth: 0,
+            height: 0,
+            totalFrames: p.blastDurationFrames,
+            damage: p.damage,
+            downPower: p.downPower,
+            knockbackSpeed: p.knockbackSpeed,
+            knockbackUp: p.knockbackUp,
+            instantKnockdown: false,
+            appliesFreeze: false,
+            color: p.color
+          });
+        }
         continue;
       }
 
@@ -1060,8 +1263,12 @@ export class ArenaSimulation {
 
   private spawnBlast(params: {
     ownerId: 0 | 1;
+    shape: 'sphere' | 'shockwave' | 'wall';
     pos: Vec3;
+    yaw: number;
     radius: number;
+    halfWidth: number;
+    height: number;
     totalFrames: number;
     damage: number;
     downPower: number;
@@ -1074,8 +1281,12 @@ export class ArenaSimulation {
     this.blasts.push({
       id: this.nextEntityId++,
       ownerId: params.ownerId,
+      shape: params.shape,
       pos: params.pos,
+      yaw: params.yaw,
       radius: params.radius,
+      halfWidth: params.halfWidth,
+      height: params.height,
       remainingFrames: params.totalFrames,
       totalFrames: params.totalFrames,
       damage: params.damage,
@@ -1096,14 +1307,100 @@ export class ArenaSimulation {
     });
   }
 
+  private pointInsideWallBlast(pos: Vec3, radius: number, wall: BlastZone): boolean {
+    if (pos.y - radius > wall.pos.y + wall.height || pos.y + radius < wall.pos.y) {
+      return false;
+    }
+    const dx = pos.x - wall.pos.x;
+    const dz = pos.z - wall.pos.z;
+    const fwdX = Math.sin(wall.yaw);
+    const fwdZ = Math.cos(wall.yaw);
+    const rightX = fwdZ;
+    const rightZ = -fwdX;
+    const localDepth = Math.abs(dx * fwdX + dz * fwdZ);
+    const localWidth = Math.abs(dx * rightX + dz * rightZ);
+    return (
+      localDepth <= COMBAT.WALL_BARRIER_THICKNESS * 0.5 + radius &&
+      localWidth <= wall.halfWidth + radius
+    );
+  }
+
   private stepBlasts(): void {
     const kept: BlastZone[] = [];
 
     for (const blast of this.blasts) {
       blast.remainingFrames--;
       const target = this.robos[blast.ownerId === 0 ? 1 : 0];
+      const targetBody = BODIES[target.loadout.body];
+      const roboR = PHYSICS.ROBO_RADIUS * targetBody.hitboxScale;
 
-      if (!blast.hitIds.has(target.id) && this.checkProjectileHitRobo(blast.pos, blast.radius, target)) {
+      if (blast.shape === 'wall') {
+        // Wall Barrier blocks enemy passage & applies contact damage
+        const centerPos: Vec3 = {
+          x: target.pos.x,
+          y: target.pos.y + PHYSICS.ROBO_HEIGHT * 0.5,
+          z: target.pos.z
+        };
+        if (target.lifeState !== 'down' && this.pointInsideWallBlast(centerPos, roboR, blast)) {
+          const fwdX = Math.sin(blast.yaw);
+          const fwdZ = Math.cos(blast.yaw);
+          const sideSign =
+            (target.pos.x - blast.pos.x) * fwdX + (target.pos.z - blast.pos.z) * fwdZ >= 0 ? 1 : -1;
+          const pushX = fwdX * sideSign;
+          const pushZ = fwdZ * sideSign;
+          target.pos.x += pushX * 0.18;
+          target.pos.z += pushZ * 0.18;
+          target.vel.x = pushX * COMBAT.WALL_BARRIER_PUSH_SPEED;
+          target.vel.z = pushZ * COMBAT.WALL_BARRIER_PUSH_SPEED;
+
+          if (!blast.hitIds.has(target.id) && target.lifeState === 'active') {
+            blast.hitIds.add(target.id);
+            this.applyHit(
+              target,
+              blast.damage,
+              blast.downPower,
+              pushX * blast.knockbackSpeed,
+              blast.knockbackUp,
+              pushZ * blast.knockbackSpeed,
+              blast.instantKnockdown,
+              blast.appliesFreeze
+            );
+          }
+        }
+      } else if (blast.shape === 'shockwave') {
+        // Low wide expanding ground ring: jumpable!
+        const progress = 1 - blast.remainingFrames / Math.max(blast.totalFrames, 1);
+        const curRadius =
+          blast.radius *
+          (COMBAT.SHOCKWAVE_MIN_RADIUS_RATIO +
+            (1 - COMBAT.SHOCKWAVE_MIN_RADIUS_RATIO) * Math.min(1, progress * 1.15));
+        const distXZ = lengthXZ(target.pos.x - blast.pos.x, target.pos.z - blast.pos.z);
+        const withinHeight = target.pos.y <= blast.pos.y + blast.height;
+        if (
+          !blast.hitIds.has(target.id) &&
+          target.lifeState === 'active' &&
+          withinHeight &&
+          distXZ <= curRadius + roboR
+        ) {
+          blast.hitIds.add(target.id);
+          const dx = target.pos.x - blast.pos.x;
+          const dz = target.pos.z - blast.pos.z;
+          const len = Math.max(lengthXZ(dx, dz), SIMULATION.EPSILON);
+          this.applyHit(
+            target,
+            blast.damage,
+            blast.downPower,
+            (dx / len) * blast.knockbackSpeed,
+            blast.knockbackUp,
+            (dz / len) * blast.knockbackSpeed,
+            blast.instantKnockdown,
+            blast.appliesFreeze
+          );
+        }
+      } else if (
+        !blast.hitIds.has(target.id) &&
+        this.checkProjectileHitRobo(blast.pos, blast.radius, target)
+      ) {
         blast.hitIds.add(target.id);
         const dx = target.pos.x - blast.pos.x;
         const dz = target.pos.z - blast.pos.z;
@@ -1188,6 +1485,13 @@ export class ArenaSimulation {
       isFreeze: appliesFreeze
     });
 
+    const body = BODIES[target.loadout.body];
+    const legs = LEGS[target.loadout.legs];
+    const kbMult = body.knockbackResist * legs.knockbackResistMult;
+    const effKbX = kbX * kbMult;
+    const effKbY = kbY * kbMult;
+    const effKbZ = kbZ * kbMult;
+
     if (target.hp <= 0 || instantKnockdown || target.downGauge >= target.downThreshold) {
       target.lifeState = 'knockdown';
       target.stateTimer = 0;
@@ -1197,17 +1501,17 @@ export class ArenaSimulation {
       target.actionStartup = 0;
       target.actionRecovery = 0;
       target.gunBurstRemaining = 0;
-      target.vel.x = kbX;
-      target.vel.y = Math.max(kbY, 5.4);
-      target.vel.z = kbZ;
+      target.vel.x = effKbX;
+      target.vel.y = Math.max(effKbY, 5.4);
+      target.vel.z = effKbZ;
       target.grounded = false;
       this.events.cameraShake = Math.max(this.events.cameraShake, CAMERA.SHAKE_KNOCKDOWN);
     } else {
       // Standard hitstun knockback without full knockdown
-      target.vel.x = target.vel.x * 0.4 + kbX * 0.65;
-      target.vel.z = target.vel.z * 0.4 + kbZ * 0.65;
-      if (kbY > 2.5) {
-        target.vel.y = Math.max(target.vel.y, kbY * 0.45);
+      target.vel.x = target.vel.x * 0.4 + effKbX * 0.65;
+      target.vel.z = target.vel.z * 0.4 + effKbZ * 0.65;
+      if (effKbY > 2.5) {
+        target.vel.y = Math.max(target.vel.y, effKbY * 0.45);
         target.grounded = false;
       }
       this.events.cameraShake = Math.max(this.events.cameraShake, CAMERA.SHAKE_HIT);

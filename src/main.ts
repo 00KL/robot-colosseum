@@ -120,7 +120,8 @@ async function bootstrap(): Promise<void> {
           sim.robos[0],
           sim.guns,
           sim.bombs,
-          sim.pods
+          sim.pods,
+          sim.blasts
         );
         sim.step(p1Input, p2Input);
         renderer.notifySimEvents(sim);
