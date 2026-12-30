@@ -845,15 +845,29 @@ export class ArenaSimulation {
       const target = this.robos[g.ownerId === 0 ? 1 : 0];
       // Angular-rate-limited homing toward active target
       if (g.maxTurnRateRadPerTick > 0 && target.lifeState !== 'down') {
-        const desiredDir = normalize3D({
-          x: target.pos.x - g.pos.x,
-          y: target.pos.y + PHYSICS.ROBO_HEIGHT * 0.55 - g.pos.y,
-          z: target.pos.z - g.pos.z
-        });
-        const newDir = rotateToward3D(g.vel, desiredDir, g.maxTurnRateRadPerTick);
-        g.vel.x = newDir.x * g.speed;
-        g.vel.y = newDir.y * g.speed;
-        g.vel.z = newDir.z * g.speed;
+        if (g.arcGravity > 0) {
+          // Preserve vertical ballistic arc while steering horizontally in XZ
+          const flatCur = normalize3D({ x: g.vel.x, y: 0, z: g.vel.z });
+          const flatTgt = normalize3D({
+            x: target.pos.x - g.pos.x,
+            y: 0,
+            z: target.pos.z - g.pos.z
+          });
+          const horizSpeed = Math.max(lengthXZ(g.vel.x, g.vel.z), SIMULATION.EPSILON);
+          const nextXZ = rotateToward3D(flatCur, flatTgt, g.maxTurnRateRadPerTick);
+          g.vel.x = nextXZ.x * horizSpeed;
+          g.vel.z = nextXZ.z * horizSpeed;
+        } else {
+          const desiredDir = normalize3D({
+            x: target.pos.x - g.pos.x,
+            y: target.pos.y + PHYSICS.ROBO_HEIGHT * 0.55 - g.pos.y,
+            z: target.pos.z - g.pos.z
+          });
+          const newDir = rotateToward3D(g.vel, desiredDir, g.maxTurnRateRadPerTick);
+          g.vel.x = newDir.x * g.speed;
+          g.vel.y = newDir.y * g.speed;
+          g.vel.z = newDir.z * g.speed;
+        }
       }
 
       if (g.arcGravity > 0) {

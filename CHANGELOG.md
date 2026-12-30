@@ -27,6 +27,9 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
   - Layout *split-screen* desobstruído com painel lateral translúcido para Body (6), Gun (6), Bomb (6), Pod (6), Legs (6), Pintura (5 swatches), Preset CPU (6) e Deadzone Xbox (`0.12–0.15`).
   - Barras comparativas normalizadas (0–100%) de HP, Velocidade, Salto & Ar, Air Dash, Down Resistance e Poder de Fogo com destaque visual de variação (`+/-%`), persistência automática em `localStorage` e botão **Randomizar**.
 
+### Fixed
+- Preservação do arco balístico vertical (`arcGravity`) na *Dragon Flame Gun* restringindo o *homing* angular ao plano horizontal (`XZ`) em `src/sim/simulation.ts`.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
