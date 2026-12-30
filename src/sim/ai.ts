@@ -1,5 +1,5 @@
 import { AI, SIMULATION } from '../config/physics';
-import { CPU_PRESETS, PODS, type CpuPresetId } from '../config/parts';
+import { CPU_PRESETS, PODS, type CpuPresetId, type Loadout } from '../config/parts';
 import { lengthXZ, pointNearObstacleXZ, segmentBlockedByObstacleXZ } from './math';
 import type {
   BlastZone,
@@ -10,6 +10,15 @@ import type {
   RoboState
 } from './types';
 
+export function inferAiPresetForLoadout(loadout: Loadout): CpuPresetId {
+  if (loadout.body === 'grappler') return 'juggernaut';
+  if (loadout.body === 'beauty') return 'valkyrie';
+  if (loadout.body === 'flyer') return 'trickster';
+  if (loadout.body === 'raider') return 'rusher';
+  if (loadout.gun === 'sniper') return 'sniper';
+  return 'balanced';
+}
+
 export class BasicAIController {
   private presetId: CpuPresetId;
   private strafeDir: 1 | -1 = 1;
@@ -17,17 +26,17 @@ export class BasicAIController {
   private decisionTimer = 0;
   private seed = 1337;
 
-  constructor(presetId: CpuPresetId) {
+  constructor(presetId: CpuPresetId, seedOffset = 0) {
     this.presetId = presetId;
-    this.reset(presetId);
+    this.reset(presetId, seedOffset);
   }
 
-  public reset(presetId: CpuPresetId): void {
+  public reset(presetId: CpuPresetId, seedOffset = 0): void {
     this.presetId = presetId;
-    this.strafeDir = 1;
+    this.strafeDir = seedOffset % 2 === 0 ? 1 : -1;
     this.strafeTimer = AI.STRAFE_SWITCH_MIN_FRAMES;
     this.decisionTimer = AI.DECISION_INTERVAL_FRAMES;
-    this.seed = 202501 + presetId.length * 97;
+    this.seed = (202501 + presetId.length * 97 + seedOffset * AI.SPECTATOR_SEED_STRIDE) >>> 0;
   }
 
   private nextRand(): number {

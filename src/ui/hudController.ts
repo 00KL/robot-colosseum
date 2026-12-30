@@ -25,6 +25,7 @@ import type { LifeState, RoboState } from '../sim/types';
 
 export interface HudCallbacks {
   onStartBattle: (p1: Loadout, cpu: CpuPresetId) => void;
+  onStartBotVsBot: (p1: Loadout, cpu: CpuPresetId) => void;
   onResumeBattle: () => void;
   onRematch: () => void;
   onBackToSetup: () => void;
@@ -76,8 +77,10 @@ export class HudController {
   private valDeadzone = this.mustGet('val-deadzone');
   private gamepadBadge = this.mustGet('gamepad-status');
   private hudInputStatus = this.mustGet('hud-input-status');
+  private hudControlsHint = this.mustGet('hud-controls-hint');
 
   private btnRandomize = this.mustGet<HTMLButtonElement>('btn-randomize');
+  private btnBotBattle = this.mustGet<HTMLButtonElement>('btn-bot-battle');
   private btnStart = this.mustGet<HTMLButtonElement>('btn-start');
   private btnResume = this.mustGet<HTMLButtonElement>('btn-resume');
   private btnRematch = this.mustGet<HTMLButtonElement>('btn-rematch');
@@ -87,6 +90,8 @@ export class HudController {
   private resultSubtitle = this.mustGet('result-subtitle');
   private matchTimerEl = this.mustGet('match-timer');
 
+  private p1Tag = this.mustGet('p1-tag');
+  private p2Tag = this.mustGet('p2-tag');
   private p1Name = this.mustGet('p1-name');
   private p2Name = this.mustGet('p2-name');
   private p1State = this.mustGet('p1-state');
@@ -113,6 +118,7 @@ export class HudController {
 
   private selectedPaint: PaintSchemeId = DEFAULT_P1_LOADOUT.paint ?? 'factory';
   private prevStats: ComputedStats | null = null;
+  private isSpectator = false;
 
   constructor(private readonly callbacks: HudCallbacks) {
     const restored = this.loadSavedGarage();
@@ -157,6 +163,11 @@ export class HudController {
       this.randomizeLoadout();
     });
 
+    this.btnBotBattle.addEventListener('click', () => {
+      this.saveGarageState();
+      this.callbacks.onStartBotVsBot(this.getSelectedLoadout(), this.getSelectedCpu());
+    });
+
     this.btnStart.addEventListener('click', () => {
       this.saveGarageState();
       this.callbacks.onStartBattle(this.getSelectedLoadout(), this.getSelectedCpu());
@@ -196,24 +207,47 @@ export class HudController {
     this.btnStart.textContent = canResume ? 'REINICIAR BATALHA' : 'INICIAR BATALHA';
   }
 
-  public showBattle(): void {
+  public showBattle(spectatorMode = false): void {
+    this.isSpectator = spectatorMode;
     this.setupEl.classList.add('hidden');
     this.resultEl.classList.add('hidden');
     this.hudEl.classList.remove('hidden');
+
+    this.p1Tag.textContent = spectatorMode ? 'BOT 1' : 'P1';
+    this.p2Tag.textContent = spectatorMode ? 'BOT 2' : 'CPU';
+    this.hudInputStatus.classList.toggle('spectator-pill', spectatorMode);
+
+    if (spectatorMode) {
+      this.hudInputStatus.textContent = 'MODO ESPECTADOR • BOT vs BOT AO VIVO';
+      this.hudControlsHint.textContent =
+        'Luta 100% automática (sem precisar interagir) | R: Nova luta aleatória | Esc: Garagem';
+    } else {
+      this.hudControlsHint.textContent =
+        'WASD/Setas: Mover | Espaço: Pulo/Dash | Shift: Air Dash | J: Gun | K: Bomb | L: Pod | Esc: Garagem | R: Rematch';
+    }
   }
 
-  public showResult(sim: ArenaSimulation): void {
+  public showResult(sim: ArenaSimulation, spectatorMode = false, autoNextSec?: number): void {
     this.resultEl.classList.remove('hidden');
+    const p1Label = spectatorMode ? 'BOT 1' : 'PLAYER 1';
+    const p2Label = spectatorMode ? 'BOT 2' : 'CPU';
+    const countdownSuffix =
+      spectatorMode && typeof autoNextSec === 'number'
+        ? ` Próxima luta aleatória em ${Math.max(1, Math.ceil(autoNextSec))}s...`
+        : '';
+
     if (sim.winner === 0) {
-      this.resultTitle.textContent = 'PLAYER 1 WINS';
-      this.resultSubtitle.textContent = `${sim.robos[0].name} venceu com ${Math.ceil(sim.robos[0].hp)} HP restante.`;
+      this.resultTitle.textContent = `${p1Label} WINS`;
+      this.resultSubtitle.textContent = `${sim.robos[0].name} venceu com ${Math.ceil(sim.robos[0].hp)} HP restante.${countdownSuffix}`;
     } else if (sim.winner === 1) {
-      this.resultTitle.textContent = 'CPU WINS';
-      this.resultSubtitle.textContent = `${sim.robos[1].name} venceu com ${Math.ceil(sim.robos[1].hp)} HP restante.`;
+      this.resultTitle.textContent = `${p2Label} WINS`;
+      this.resultSubtitle.textContent = `${sim.robos[1].name} venceu com ${Math.ceil(sim.robos[1].hp)} HP restante.${countdownSuffix}`;
     } else {
       this.resultTitle.textContent = 'DRAW';
-      this.resultSubtitle.textContent = 'Empate na Basic Arena.';
+      this.resultSubtitle.textContent = `Empate na Basic Arena.${countdownSuffix}`;
     }
+
+    this.btnRematch.textContent = spectatorMode ? 'PRÓXIMA LUTA ALEATÓRIA (R)' : 'REVANCHE IMEDIATA (R)';
   }
 
   public updateInputMeta(meta: InputMeta): void {
@@ -222,13 +256,17 @@ export class HudController {
         meta.gamepadName.length > 22 ? `${meta.gamepadName.slice(0, 22)}…` : meta.gamepadName;
       this.gamepadBadge.textContent = `Xbox: ${shortName}`;
       this.gamepadBadge.classList.add('connected');
-      this.hudInputStatus.textContent = meta.usingGamepad
-        ? `Gamepad ativo (DZ ${meta.deadzone.toFixed(2)})`
-        : `Teclado + Gamepad pronto (DZ ${meta.deadzone.toFixed(2)})`;
+      if (!this.isSpectator) {
+        this.hudInputStatus.textContent = meta.usingGamepad
+          ? `Gamepad ativo (DZ ${meta.deadzone.toFixed(2)})`
+          : `Teclado + Gamepad pronto (DZ ${meta.deadzone.toFixed(2)})`;
+      }
     } else {
       this.gamepadBadge.textContent = 'Gamepad: aguardando Xbox...';
       this.gamepadBadge.classList.remove('connected');
-      this.hudInputStatus.textContent = 'Teclado ativo (conecte controle Xbox a qualquer momento)';
+      if (!this.isSpectator) {
+        this.hudInputStatus.textContent = 'Teclado ativo (conecte controle Xbox a qualquer momento)';
+      }
     }
   }
 

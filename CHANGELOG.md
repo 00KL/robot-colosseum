@@ -6,6 +6,9 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added
+- Modo espectador **Bot vs Bot (Ao Vivo)** acessível direto da Garagem 3D com duas IAs independentes (`aiP1` + `aiP2` com seeds distintas e inferência de estilo de combate para o loadout do BOT 1), HUD dedicado (`BOT 1` vs `BOT 2`) e auto-revanche contínuo com sorteio de loadouts/pinturas após o término de cada luta.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

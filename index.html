@@ -13,7 +13,7 @@
         <div class="hud-top">
           <div class="fighter-card fighter-p1">
             <div class="fighter-header">
-              <span class="fighter-tag">P1</span>
+              <span id="p1-tag" class="fighter-tag">P1</span>
               <span id="p1-name" class="fighter-name">SHINING FIGHTER</span>
               <span id="p1-state" class="state-badge state-active">ACTIVE</span>
             </div>
@@ -41,7 +41,7 @@
             <div class="fighter-header">
               <span id="p2-state" class="state-badge state-active">ACTIVE</span>
               <span id="p2-name" class="fighter-name">STRIKE VANISHER</span>
-              <span class="fighter-tag tag-cpu">CPU</span>
+              <span id="p2-tag" class="fighter-tag tag-cpu">CPU</span>
             </div>
             <div class="hp-bar-wrap">
               <div id="p2-hp-bar" class="hp-bar hp-p2"></div>
@@ -61,7 +61,7 @@
 
         <div class="hud-bottom">
           <div id="hud-input-status" class="hud-pill">Teclado ativo</div>
-          <div class="hud-pill">
+          <div id="hud-controls-hint" class="hud-pill">
             WASD/Setas: Mover | Espaço: Pulo/Dash | Shift: Air Dash | J: Gun | K: Bomb | L: Pod | Esc: Garagem | R: Rematch
           </div>
         </div>
@@ -159,9 +159,14 @@
           </div>
 
           <div class="sidebar-footer">
-            <button id="btn-randomize" class="btn-ghost" type="button">RANDOMIZAR</button>
-            <button id="btn-resume" class="btn-secondary hidden" type="button">CONTINUAR</button>
-            <button id="btn-start" class="btn-primary" type="button">INICIAR BATALHA</button>
+            <div class="footer-row">
+              <button id="btn-randomize" class="btn-ghost" type="button">RANDOMIZAR</button>
+              <button id="btn-bot-battle" class="btn-spectator" type="button">BOT vs BOT (AO VIVO)</button>
+            </div>
+            <div class="footer-row">
+              <button id="btn-resume" class="btn-secondary hidden" type="button">CONTINUAR</button>
+              <button id="btn-start" class="btn-primary" type="button">INICIAR BATALHA</button>
+            </div>
           </div>
         </aside>
       </div>
