@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ROBOT COLOSSEUM // G-FRAME PROTOCOL v0.3.0</title>
+    <script type="module" crossorigin src="./assets/index-DEniaR8f.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-9X7f3M0y.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="hud" class="hud hidden">
+        <div class="hud-top">
+          <div class="fighter-card fighter-p1">
+            <div class="fighter-header">
+              <span id="p1-tag" class="fighter-tag">P1</span>
+              <span id="p1-name" class="fighter-name">SHINING FIGHTER</span>
+              <span id="p1-state" class="state-badge state-active">ACTIVE</span>
+            </div>
+            <div class="hp-bar-wrap">
+              <div id="p1-hp-bar" class="hp-bar hp-p1"></div>
+              <span id="p1-hp-text" class="hp-text">1000 / 1000</span>
+            </div>
+            <div class="down-bar-wrap" title="Down Gauge (Knockdown ao encher)">
+              <div id="p1-down-bar" class="down-bar"></div>
+            </div>
+            <div class="cooldown-row">
+              <div class="cd-pill"><span>GUN</span><div class="cd-track"><div id="p1-cd-gun" class="cd-fill"></div></div></div>
+              <div class="cd-pill"><span>BOMB</span><div class="cd-track"><div id="p1-cd-bomb" class="cd-fill"></div></div></div>
+              <div class="cd-pill"><span>POD</span><div class="cd-track"><div id="p1-cd-pod" class="cd-fill"></div></div></div>
+              <div class="cd-pill"><span>DASH</span><div class="cd-track"><div id="p1-cd-dash" class="cd-fill"></div></div></div>
+            </div>
+          </div>
+
+          <div class="match-center">
+            <div id="match-timer" class="match-timer">99</div>
+            <div id="tick-indicator" class="tick-indicator">60 Hz FIXED</div>
+          </div>
+
+          <div class="fighter-card fighter-p2">
+            <div class="fighter-header">
+              <span id="p2-state" class="state-badge state-active">ACTIVE</span>
+              <span id="p2-name" class="fighter-name">STRIKE VANISHER</span>
+              <span id="p2-tag" class="fighter-tag tag-cpu">CPU</span>
+            </div>
+            <div class="hp-bar-wrap">
+              <div id="p2-hp-bar" class="hp-bar hp-p2"></div>
+              <span id="p2-hp-text" class="hp-text">1000 / 1000</span>
+            </div>
+            <div class="down-bar-wrap" title="Down Gauge (Knockdown ao encher)">
+              <div id="p2-down-bar" class="down-bar"></div>
+            </div>
+            <div class="cooldown-row">
+              <div class="cd-pill"><span>GUN</span><div class="cd-track"><div id="p2-cd-gun" class="cd-fill"></div></div></div>
+              <div class="cd-pill"><span>BOMB</span><div class="cd-track"><div id="p2-cd-bomb" class="cd-fill"></div></div></div>
+              <div class="cd-pill"><span>POD</span><div class="cd-track"><div id="p2-cd-pod" class="cd-fill"></div></div></div>
+              <div class="cd-pill"><span>DASH</span><div class="cd-track"><div id="p2-cd-dash" class="cd-fill"></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div id="hud-input-status" class="hud-pill">Teclado ativo</div>
+          <div id="hud-controls-hint" class="hud-pill">
+            WASD/Setas: Mover | Espaço: Pulo/Dash | Shift: Air Dash | J: Gun | K: Bomb | L: Pod | Esc: Garagem | R: Rematch
+          </div>
+        </div>
+      </div>
+
+      <div id="setup-overlay" class="garage-overlay">
+        <div class="garage-stage-hud">
+          <div class="garage-brand">
+            <div class="kicker">G-FRAME PROTOCOL // v0.3.0 &bull; REAL-SIM HOLOSSEUM</div>
+            <h1>ROBOT COLOSSEUM</h1>
+            <div class="garage-unit-badge">
+              <span id="garage-unit-name">SHINING FIGHTER</span>
+              <span class="unit-sep">//</span>
+              <span id="garage-paint-name">Factory Original</span>
+            </div>
+          </div>
+          <div class="garage-orbit-hint">
+            Arraste no palco 3D para girar 360° &bull; Scroll para zoom
+          </div>
+        </div>
+
+        <aside class="garage-sidebar">
+          <div class="sidebar-header">
+            <h2>Garagem 3D (P1)</h2>
+            <div id="gamepad-status" class="gamepad-badge">Gamepad: aguardando Xbox...</div>
+          </div>
+
+          <div class="sidebar-scroll">
+            <section class="garage-section">
+              <div class="field-group">
+                <label for="sel-body">Body / Chassi</label>
+                <select id="sel-body"></select>
+                <div id="desc-body" class="field-desc"></div>
+              </div>
+              <div class="field-group">
+                <label for="sel-gun">Gun (Arma Primária)</label>
+                <select id="sel-gun"></select>
+                <div id="desc-gun" class="field-desc"></div>
+              </div>
+              <div class="field-group">
+                <label for="sel-bomb">Bomb (Balística / Área)</label>
+                <select id="sel-bomb"></select>
+                <div id="desc-bomb" class="field-desc"></div>
+              </div>
+              <div class="field-group">
+                <label for="sel-pod">Pod (Drone Autônomo)</label>
+                <select id="sel-pod"></select>
+                <div id="desc-pod" class="field-desc"></div>
+              </div>
+              <div class="field-group">
+                <label for="sel-legs">Legs (Propulsão &amp; Estabilidade)</label>
+                <select id="sel-legs"></select>
+                <div id="desc-legs" class="field-desc"></div>
+              </div>
+
+              <div class="field-group">
+                <label>Esquema de Pintura</label>
+                <div id="paint-swatches" class="paint-swatches"></div>
+                <div id="desc-paint" class="field-desc"></div>
+              </div>
+            </section>
+
+            <section class="garage-section stats-card">
+              <div class="section-title">Atributos Comparativos</div>
+              <div id="stats-summary" class="stat-bars"></div>
+            </section>
+
+            <section class="garage-section">
+              <div class="section-title">Arena Virtual, Oponente (CPU) &amp; Controle</div>
+              <div class="field-group">
+                <label for="sel-arena">Setor de Simulação (3 Arenas)</label>
+                <select id="sel-arena"></select>
+                <div id="desc-arena" class="field-desc"></div>
+              </div>
+              <div class="field-group">
+                <label for="sel-cpu">Preset da IA (10 Arquétipos)</label>
+                <select id="sel-cpu"></select>
+                <div id="desc-cpu" class="field-desc"></div>
+              </div>
+
+              <div class="field-group">
+                <label for="range-deadzone">
+                  Deadzone do Analógico Xbox: <strong id="val-deadzone">0.14</strong>
+                </label>
+                <input id="range-deadzone" type="range" min="0.12" max="0.15" step="0.005" value="0.14" />
+              </div>
+
+              <details class="controls-details">
+                <summary>Referência de Controles (Teclado / Mouse / Xbox)</summary>
+                <div class="controls-box">
+                  <div class="controls-row"><span>Mover</span><span>WASD / Setas / Stick Esq.</span></div>
+                  <div class="controls-row"><span>Pulo (+Dash aéreo)</span><span>Espaço / Xbox A</span></div>
+                  <div class="controls-row"><span>Air Dash</span><span>Shift / Xbox LB ou LT</span></div>
+                  <div class="controls-row"><span>Gun (Homing)</span><span>J / Clique Esq. / Xbox X ou RT</span></div>
+                  <div class="controls-row"><span>Bomb (Balística)</span><span>K / Clique Dir. / Xbox B ou RB</span></div>
+                  <div class="controls-row"><span>Pod (Autônomo)</span><span>L / E / Xbox Y</span></div>
+                </div>
+              </details>
+            </section>
+          </div>
+
+          <div class="sidebar-footer">
+            <div class="footer-row">
+              <button id="btn-randomize" class="btn-ghost" type="button">RANDOMIZAR</button>
+              <button id="btn-bot-battle" class="btn-spectator" type="button">BOT vs BOT (AO VIVO)</button>
+            </div>
+            <div class="footer-row">
+              <button id="btn-resume" class="btn-secondary hidden" type="button">CONTINUAR</button>
+              <button id="btn-start" class="btn-primary" type="button">INICIAR BATALHA</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div id="result-overlay" class="overlay hidden">
+        <div class="panel panel-compact">
+          <div class="kicker">MATCH FINISHED</div>
+          <h1 id="result-title">PLAYER 1 WINS</h1>
+          <p id="result-subtitle" class="result-subtitle"></p>
+          <div class="panel-footer">
+            <button id="btn-rematch" class="btn-primary" type="button">REVANCHE IMEDIATA (R)</button>
+            <button id="btn-back-setup" class="btn-secondary" type="button">VOLTAR À GARAGEM</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
