@@ -160,9 +160,21 @@ export interface DashGhost {
   color: number;
 }
 
+export type VfxEventKind = 'hit' | 'blast' | 'jump' | 'dash' | 'rebirth' | 'land';
+
+export interface VfxEvent {
+  kind: VfxEventKind;
+  pos: Vec3;
+  dir?: Vec3;
+  color: number;
+  scale: number;
+  isFreeze?: boolean;
+}
+
 export interface SimFrameEvents {
   cameraShake: number;
   muzzleFlashOwner: Array<0 | 1>;
+  vfx: VfxEvent[];
 }
 
 export type MatchWinner = null | 0 | 1 | 'draw';

@@ -6,6 +6,12 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added
+- Texturas procedurais leves (`THREE.CanvasTexture` em `src/render/textures.ts`) geradas uma única vez no boot para o piso Holosseum (gradiente radial metálico, placas modulares com micro-rebites, anéis concêntricos e perímetro de atenção), paredes energéticas com *scanlines* holográficas e obstáculos metálicos com faixa ciano.
+- Diorama completo do Holosseum com pedestal estrutural chanfrado, 4 pilares luminosos externos, 2 anéis holográficos gigantes contra-rotativos e iluminação de 3 pontos (Key + Fill ciano + Rim traseiro).
+- Sistema de VFX leve com *object pooling* (`src/render/vfxSystem.ts`: 192 partículas instanciadas + 24 anéis de onda recicláveis) acionado por eventos em `SimFrameEvents` (`hit`, `blast`, `jump`, `dash`, `rebirth`, `land`) mantendo `src/sim/` desacoplado de Three.js.
+- Leitura tática de combate: trilhas luminosas nos projéteis de Gun e arco das Bombs, além de anéis indicadores de perigo pulsantes no piso sob Bombs em voo e Pods ativos.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added

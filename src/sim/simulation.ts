@@ -1,4 +1,4 @@
-import { ARENA, CAMERA, COMBAT, PHYSICS, RENDER, SIMULATION } from '../config/physics';
+import { ARENA, CAMERA, COMBAT, PHYSICS, RENDER, SIMULATION, VFX } from '../config/physics';
 import {
   BODIES,
   BOMBS,
@@ -41,7 +41,7 @@ export class ArenaSimulation {
   public tickCount = 0;
   public remainingTicks = SIMULATION.MATCH_DURATION_SECONDS * SIMULATION.FIXED_HZ;
   public winner: MatchWinner = null;
-  public events: SimFrameEvents = { cameraShake: 0, muzzleFlashOwner: [] };
+  public events: SimFrameEvents = { cameraShake: 0, muzzleFlashOwner: [], vfx: [] };
 
   private nextEntityId = 1;
 
@@ -66,7 +66,7 @@ export class ArenaSimulation {
     this.remainingTicks = SIMULATION.MATCH_DURATION_SECONDS * SIMULATION.FIXED_HZ;
     this.winner = null;
     this.nextEntityId = 1;
-    this.events = { cameraShake: 0, muzzleFlashOwner: [] };
+    this.events = { cameraShake: 0, muzzleFlashOwner: [], vfx: [] };
   }
 
   private createRobo(
@@ -120,7 +120,7 @@ export class ArenaSimulation {
   }
 
   public step(p1Input: InputFrame, p2Input: InputFrame): void {
-    this.events = { cameraShake: 0, muzzleFlashOwner: [] };
+    this.events = { cameraShake: 0, muzzleFlashOwner: [], vfx: [] };
 
     if (this.winner !== null) {
       this.updateVisualTimersOnly();
@@ -269,9 +269,23 @@ export class ArenaSimulation {
         robo.vel.y = body.jumpVelocity * legs.jumpMult;
         robo.grounded = false;
         robo.onObstacle = false;
+        this.events.vfx.push({
+          kind: 'jump',
+          pos: { ...robo.pos },
+          dir: { x: 0, y: 1, z: 0 },
+          color: body.accentColor,
+          scale: 1.0
+        });
       } else if (robo.airJumpsUsed < body.maxAirJumps) {
         robo.vel.y = body.airJumpVelocity * legs.jumpMult;
         robo.airJumpsUsed++;
+        this.events.vfx.push({
+          kind: 'jump',
+          pos: { ...robo.pos },
+          dir: { x: 0, y: 1, z: 0 },
+          color: body.accentColor,
+          scale: 0.85
+        });
       } else if (robo.airDashesUsed < body.maxAirDashes && robo.dashCooldown <= 0) {
         this.startAirDash(robo, moveX, moveZ);
       }
@@ -332,6 +346,13 @@ export class ArenaSimulation {
           robo.vel.x = robo.dashDirX * speed;
           robo.vel.z = robo.dashDirZ * speed;
           robo.vel.y = Math.max(0, robo.vel.y * 0.25);
+          this.events.vfx.push({
+            kind: 'dash',
+            pos: { x: robo.pos.x, y: robo.pos.y + PHYSICS.ROBO_HEIGHT * 0.55, z: robo.pos.z },
+            dir: { x: robo.dashDirX, y: 0, z: robo.dashDirZ },
+            color: body.accentColor,
+            scale: 1.1
+          });
         }
       } else if (robo.dashPhase === 'active') {
         const speed = body.dashSpeed * legs.dashSpeedMult * slowScale;
@@ -405,6 +426,7 @@ export class ArenaSimulation {
     // Integrate & resolve world collisions
     const prevGrounded = robo.grounded;
     const prevY = robo.pos.y;
+    const prevVy = robo.vel.y;
     robo.pos.x += robo.vel.x * dt;
     robo.pos.y += robo.vel.y * dt;
     robo.pos.z += robo.vel.z * dt;
@@ -426,6 +448,16 @@ export class ArenaSimulation {
         robo.dashCooldown = Math.max(robo.dashCooldown, body.dashCooldownFrames);
       }
       robo.landingLagFrames = PHYSICS.LANDING_LAG_FRAMES;
+      if (prevVy <= -VFX.LAND_MIN_FALL_SPEED) {
+        const intensity = clamp(Math.abs(prevVy) / 14, 0.75, 1.35);
+        this.events.vfx.push({
+          kind: 'land',
+          pos: { ...robo.pos },
+          dir: { x: 0, y: 1, z: 0 },
+          color: body.accentColor,
+          scale: intensity
+        });
+      }
     }
 
     // Update deterministic procedural animation state
@@ -502,6 +534,13 @@ export class ArenaSimulation {
     robo.actionStartup = 0;
     robo.actionRecovery = 0;
     robo.gunBurstRemaining = 0;
+
+    this.events.vfx.push({
+      kind: 'rebirth',
+      pos: { ...robo.pos },
+      color: VFX.REBIRTH_WAVE_COLOR,
+      scale: 1.5
+    });
 
     // Gentle Rebirth pushback prevents corner spawn-trapping
     const dx = opponent.pos.x - robo.pos.x;
@@ -1049,6 +1088,12 @@ export class ArenaSimulation {
       hitIds: new Set<number>()
     });
     this.events.cameraShake = Math.max(this.events.cameraShake, CAMERA.SHAKE_BLAST);
+    this.events.vfx.push({
+      kind: 'blast',
+      pos: { ...params.pos },
+      color: params.color,
+      scale: params.radius
+    });
   }
 
   private stepBlasts(): void {
@@ -1130,6 +1175,18 @@ export class ArenaSimulation {
     if (appliesFreeze) {
       target.freezeFrames = COMBAT.FREEZE_DURATION_FRAMES;
     }
+
+    this.events.vfx.push({
+      kind: 'hit',
+      pos: {
+        x: target.pos.x,
+        y: target.pos.y + PHYSICS.ROBO_HEIGHT * 0.55,
+        z: target.pos.z
+      },
+      color: appliesFreeze ? VFX.HIT_FREEZE_COLOR : VFX.HIT_SPARK_COLOR,
+      scale: instantKnockdown ? 1.35 : 1.0,
+      isFreeze: appliesFreeze
+    });
 
     if (target.hp <= 0 || instantKnockdown || target.downGauge >= target.downThreshold) {
       target.lifeState = 'knockdown';

@@ -5,6 +5,8 @@ import { clamp } from '../sim/math';
 import type { ArenaSimulation } from '../sim/simulation';
 import type { RoboState } from '../sim/types';
 import { AssetLoader, type LoadedModels } from './assetLoader';
+import { createArenaTextures, type ArenaTextures } from './textures';
+import { VfxSystem } from './vfxSystem';
 
 interface RoboVisual {
   root: THREE.Group;
@@ -35,21 +37,36 @@ export class ArenaRenderer {
   private camera: THREE.PerspectiveCamera;
   private roboVisuals: [RoboVisual | null, RoboVisual | null] = [null, null];
 
-  private gunMeshes = new Map<number, THREE.Mesh>();
-  private bombMeshes = new Map<number, { mesh: THREE.Mesh; shadow: THREE.Mesh }>();
-  private podMeshes = new Map<number, { mesh: THREE.Mesh; shadow: THREE.Mesh }>();
+  private gunMeshes = new Map<number, THREE.Group>();
+  private bombMeshes = new Map<
+    number,
+    { mesh: THREE.Mesh; shadow: THREE.Mesh; dangerRing: THREE.Mesh; trailBeads: THREE.Mesh[] }
+  >();
+  private podMeshes = new Map<
+    number,
+    { mesh: THREE.Mesh; shadow: THREE.Mesh; dangerRing: THREE.Mesh }
+  >();
   private blastMeshes = new Map<number, THREE.Mesh>();
   private ghostMeshes = new Map<number, THREE.Mesh>();
 
+  private textures: ArenaTextures;
+  private vfx: VfxSystem;
+  private outerHoloRingInner: THREE.Mesh | null = null;
+  private outerHoloRingOuter: THREE.Mesh | null = null;
+  private lastRenderTimeMs = performance.now();
+
   // Shared lightweight geometries
   private gunGeom = new THREE.CapsuleGeometry(0.14, 0.42, 4, 8);
+  private gunTrailGeom = new THREE.ConeGeometry(0.12, RENDER.GUN_TRAIL_LENGTH, 6, 1, true);
   private bombGeom = new THREE.SphereGeometry(0.32, 12, 10);
+  private bombTrailGeom = new THREE.SphereGeometry(0.14, 8, 6);
   private seekerPodGeom = new THREE.OctahedronGeometry(0.36, 0);
   private spiderPodGeom = new THREE.CylinderGeometry(0.36, 0.42, 0.24, 6);
   private satPodGeom = new THREE.TorusGeometry(0.34, 0.1, 8, 14);
   private blastGeom = new THREE.SphereGeometry(1, 16, 12);
   private ghostGeom = new THREE.CapsuleGeometry(0.36, 0.72, 4, 8);
   private shadowGeom = new THREE.CircleGeometry(0.72, 18);
+  private dangerRingGeom = new THREE.RingGeometry(0.84, 1.0, 28);
 
   private camPos = new THREE.Vector3(0, 12, 18);
   private camLook = new THREE.Vector3(0, 1, 0);
@@ -82,7 +99,12 @@ export class ArenaRenderer {
     this.camera.lookAt(this.camLook);
 
     this.gunGeom.rotateX(Math.PI * 0.5);
+    this.gunTrailGeom.rotateX(-Math.PI * 0.5);
     this.shadowGeom.rotateX(-Math.PI * 0.5);
+    this.dangerRingGeom.rotateX(-Math.PI * 0.5);
+
+    this.textures = createArenaTextures();
+    this.vfx = new VfxSystem(this.scene);
 
     this.buildLights();
     this.buildBasicArena();
@@ -116,56 +138,187 @@ export class ArenaRenderer {
       RENDER.FILL_LIGHT_POS[2]
     );
     this.scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(RENDER.RIM_LIGHT_COLOR, RENDER.RIM_LIGHT_INTENSITY);
+    rim.position.set(
+      RENDER.RIM_LIGHT_POS[0],
+      RENDER.RIM_LIGHT_POS[1],
+      RENDER.RIM_LIGHT_POS[2]
+    );
+    this.scene.add(rim);
   }
 
   private buildBasicArena(): void {
     const width = ARENA.HALF_WIDTH * 2;
     const depth = ARENA.HALF_DEPTH * 2;
 
-    // Holosseum floor
+    // Textured Holosseum tactical floor
     const floorMat = new THREE.MeshStandardMaterial({
       color: RENDER.FLOOR_COLOR,
-      roughness: 0.72,
-      metalness: 0.2
+      map: this.textures.floorMap,
+      roughness: RENDER.FLOOR_ROUGHNESS,
+      metalness: RENDER.FLOOR_METALNESS
     });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.5, depth), floorMat);
     floor.position.set(0, -0.25, 0);
     this.scene.add(floor);
 
-    // Arena tactical grid
-    const grid = new THREE.GridHelper(
-      width,
-      ARENA.GRID_DIVISIONS,
-      RENDER.FLOOR_GRID_PRIMARY,
-      RENDER.FLOOR_GRID_SECONDARY
-    );
-    grid.position.y = 0.015;
-    this.scene.add(grid);
+    // Chamfered solid structural base pedestal beneath the Holosseum
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: RENDER.BASE_COLOR,
+      roughness: 0.55,
+      metalness: 0.5
+    });
+    const trimMat = new THREE.MeshBasicMaterial({
+      color: RENDER.BASE_TRIM_COLOR,
+      transparent: true,
+      opacity: 0.65
+    });
 
-    // Center Holosseum ring emblem
-    const centerRing = new THREE.Mesh(
-      new THREE.RingGeometry(2.6, 2.85, 32),
-      new THREE.MeshBasicMaterial({
-        color: RENDER.WALL_EDGE_COLOR,
-        transparent: true,
-        opacity: 0.32,
-        side: THREE.DoubleSide
-      })
+    const upperBase = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        width + RENDER.BASE_UPPER_MARGIN * 2,
+        RENDER.BASE_UPPER_HEIGHT,
+        depth + RENDER.BASE_UPPER_MARGIN * 2
+      ),
+      baseMat
     );
-    centerRing.rotation.x = -Math.PI * 0.5;
-    centerRing.position.y = 0.02;
-    this.scene.add(centerRing);
+    upperBase.position.set(0, -0.5 - RENDER.BASE_UPPER_HEIGHT * 0.5, 0);
+    this.scene.add(upperBase);
 
-    // Solid diorama cube walls (translucent energy barriers + crisp wireframe frame)
+    const upperTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        width + RENDER.BASE_UPPER_MARGIN * 2 + 0.14,
+        0.1,
+        depth + RENDER.BASE_UPPER_MARGIN * 2 + 0.14
+      ),
+      trimMat
+    );
+    upperTrim.position.set(0, -0.52, 0);
+    this.scene.add(upperTrim);
+
+    const lowerBase = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        width + RENDER.BASE_LOWER_MARGIN * 2,
+        RENDER.BASE_LOWER_HEIGHT,
+        depth + RENDER.BASE_LOWER_MARGIN * 2
+      ),
+      baseMat
+    );
+    lowerBase.position.set(
+      0,
+      -0.5 - RENDER.BASE_UPPER_HEIGHT - RENDER.BASE_LOWER_HEIGHT * 0.5,
+      0
+    );
+    this.scene.add(lowerBase);
+
+    // 4 luminous structural corner pillars framing the Holosseum
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: RENDER.PILLAR_BODY_COLOR,
+      roughness: 0.42,
+      metalness: 0.58
+    });
+    const pillarGlowMat = new THREE.MeshBasicMaterial({
+      color: RENDER.PILLAR_GLOW_COLOR,
+      transparent: true,
+      opacity: 0.88
+    });
+    const pillarGeom = new THREE.BoxGeometry(
+      RENDER.PILLAR_WIDTH,
+      RENDER.PILLAR_HEIGHT,
+      RENDER.PILLAR_WIDTH
+    );
+    const stripGeom = new THREE.BoxGeometry(
+      RENDER.PILLAR_WIDTH * 1.06,
+      RENDER.PILLAR_HEIGHT * 0.82,
+      0.14
+    );
+    const capGeom = new THREE.BoxGeometry(
+      RENDER.PILLAR_WIDTH * 1.25,
+      0.24,
+      RENDER.PILLAR_WIDTH * 1.25
+    );
+
+    const corners: Array<[number, number]> = [
+      [-RENDER.PILLAR_OFFSET, -RENDER.PILLAR_OFFSET],
+      [RENDER.PILLAR_OFFSET, -RENDER.PILLAR_OFFSET],
+      [-RENDER.PILLAR_OFFSET, RENDER.PILLAR_OFFSET],
+      [RENDER.PILLAR_OFFSET, RENDER.PILLAR_OFFSET]
+    ];
+    for (const [cx, cz] of corners) {
+      const pillarGroup = new THREE.Group();
+      pillarGroup.position.set(cx, RENDER.PILLAR_HEIGHT * 0.5 - 0.5, cz);
+
+      const core = new THREE.Mesh(pillarGeom, pillarMat);
+      pillarGroup.add(core);
+
+      const stripA = new THREE.Mesh(stripGeom, pillarGlowMat);
+      pillarGroup.add(stripA);
+
+      const stripB = new THREE.Mesh(stripGeom, pillarGlowMat);
+      stripB.rotation.y = Math.PI * 0.5;
+      pillarGroup.add(stripB);
+
+      const beacon = new THREE.Mesh(capGeom, pillarGlowMat);
+      beacon.position.y = RENDER.PILLAR_HEIGHT * 0.5 + 0.08;
+      pillarGroup.add(beacon);
+
+      this.scene.add(pillarGroup);
+    }
+
+    // 2 giant counter-rotating external holographic rings
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: RENDER.HOLO_RING_INNER_COLOR,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.outerHoloRingInner = new THREE.Mesh(
+      new THREE.TorusGeometry(RENDER.HOLO_RING_INNER_RADIUS, RENDER.HOLO_RING_INNER_TUBE, 8, 64),
+      innerRingMat
+    );
+    this.outerHoloRingInner.rotation.x = Math.PI * 0.5;
+    this.outerHoloRingInner.position.y = RENDER.HOLO_RING_INNER_Y;
+    this.scene.add(this.outerHoloRingInner);
+
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: RENDER.HOLO_RING_OUTER_COLOR,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.outerHoloRingOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(RENDER.HOLO_RING_OUTER_RADIUS, RENDER.HOLO_RING_OUTER_TUBE, 8, 72),
+      outerRingMat
+    );
+    this.outerHoloRingOuter.rotation.x = Math.PI * 0.5;
+    this.outerHoloRingOuter.position.y = RENDER.HOLO_RING_OUTER_Y;
+    this.scene.add(this.outerHoloRingOuter);
+
+    // Solid diorama cube walls (procedural scanline energy barriers + crisp wireframe frame)
     const wallBoxGeom = new THREE.BoxGeometry(width, ARENA.WALL_HEIGHT, depth);
-    const wallMat = new THREE.MeshBasicMaterial({
+    const sideWallMat = new THREE.MeshBasicMaterial({
       color: RENDER.WALL_COLOR,
+      map: this.textures.wallMap,
       transparent: true,
       opacity: RENDER.WALL_OPACITY,
       side: THREE.BackSide,
-      depthWrite: false
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
-    const wallMesh = new THREE.Mesh(wallBoxGeom, wallMat);
+    const invisibleFaceMat = new THREE.MeshBasicMaterial({
+      visible: false
+    });
+    const wallMesh = new THREE.Mesh(wallBoxGeom, [
+      sideWallMat,
+      sideWallMat,
+      invisibleFaceMat,
+      invisibleFaceMat,
+      sideWallMat,
+      sideWallMat
+    ]);
     wallMesh.position.set(0, ARENA.WALL_HEIGHT * 0.5, 0);
     this.scene.add(wallMesh);
 
@@ -180,9 +333,20 @@ export class ArenaRenderer {
     wallEdges.position.copy(wallMesh.position);
     this.scene.add(wallEdges);
 
-    // 4 Low Obstacles using arena-block.glb
+    // 4 Low Obstacles using arena-block.glb enhanced with procedural panel texture
     for (const obs of ARENA.OBSTACLES) {
       const block = this.assets.cloneWithUniqueMaterials(this.models.obstacleBlock);
+      block.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+          if (obj.material.name !== 'block_trim') {
+            obj.material.map = this.textures.obstacleMap;
+            obj.material.color.setHex(0xdbeafe);
+            obj.material.roughness = 0.42;
+            obj.material.metalness = 0.48;
+            obj.material.needsUpdate = true;
+          }
+        }
+      });
       block.scale.set(obs.width, obs.height, obs.depth);
       block.position.set(obs.x, ARENA.FLOOR_Y, obs.z);
       this.scene.add(block);
@@ -312,21 +476,36 @@ export class ArenaRenderer {
       const vis = this.roboVisuals[owner];
       if (vis) vis.muzzleFlashTimer = 3;
     }
+    for (const ev of sim.events.vfx) {
+      this.vfx.emit(ev);
+    }
   }
 
   public render(sim: ArenaSimulation, orbitPreview: boolean): void {
+    const nowMs = performance.now();
+    const renderDt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastRenderTimeMs) / 1000));
+    this.lastRenderTimeMs = nowMs;
+
+    if (this.outerHoloRingInner) {
+      this.outerHoloRingInner.rotation.z += RENDER.HOLO_RING_INNER_SPEED * renderDt;
+    }
+    if (this.outerHoloRingOuter) {
+      this.outerHoloRingOuter.rotation.z += RENDER.HOLO_RING_OUTER_SPEED * renderDt;
+    }
+
     this.syncRobosForLoadout(sim);
 
     this.updateRoboVisual(this.roboVisuals[0], sim.robos[0], sim.tickCount);
     this.updateRoboVisual(this.roboVisuals[1], sim.robos[1], sim.tickCount);
     this.syncGuns(sim);
-    this.syncBombs(sim);
-    this.syncPods(sim);
+    this.syncBombs(sim, nowMs * 0.001);
+    this.syncPods(sim, nowMs * 0.001);
     this.syncBlasts(sim);
     this.syncDashGhosts(sim);
+    this.vfx.update(renderDt);
 
     if (orbitPreview) {
-      const t = performance.now() * 0.00035;
+      const t = nowMs * 0.00035;
       this.camera.position.set(Math.sin(t) * 18.5, 11.5, Math.cos(t) * 18.5);
       this.camera.lookAt(0, 1.0, 0);
     } else {
@@ -435,32 +614,55 @@ export class ArenaRenderer {
     const activeIds = new Set<number>();
     for (const g of sim.guns) {
       activeIds.add(g.id);
-      let mesh = this.gunMeshes.get(g.id);
-      if (!mesh) {
-        mesh = new THREE.Mesh(
+      let group = this.gunMeshes.get(g.id);
+      if (!group) {
+        group = new THREE.Group();
+        const core = new THREE.Mesh(
           this.gunGeom,
           new THREE.MeshBasicMaterial({ color: g.color })
         );
-        this.scene.add(mesh);
-        this.gunMeshes.set(g.id, mesh);
+        const trail = new THREE.Mesh(
+          this.gunTrailGeom,
+          new THREE.MeshBasicMaterial({
+            color: g.color,
+            transparent: true,
+            opacity: RENDER.GUN_TRAIL_OPACITY,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+        );
+        trail.position.z = -RENDER.GUN_TRAIL_LENGTH * 0.55;
+        group.add(core);
+        group.add(trail);
+        this.scene.add(group);
+        this.gunMeshes.set(g.id, group);
       }
-      mesh.position.set(g.pos.x, g.pos.y, g.pos.z);
-      mesh.lookAt(g.pos.x + g.vel.x, g.pos.y + g.vel.y, g.pos.z + g.vel.z);
+      group.position.set(g.pos.x, g.pos.y, g.pos.z);
+      group.lookAt(g.pos.x + g.vel.x, g.pos.y + g.vel.y, g.pos.z + g.vel.z);
       const scale = g.radius / 0.2;
-      mesh.scale.set(scale, scale, scale * 1.25);
+      group.scale.set(scale, scale, scale * 1.25);
     }
 
-    for (const [id, mesh] of this.gunMeshes) {
+    for (const [id, group] of this.gunMeshes) {
       if (!activeIds.has(id)) {
-        this.scene.remove(mesh);
-        (mesh.material as THREE.Material).dispose();
+        this.scene.remove(group);
+        group.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            (obj.material as THREE.Material).dispose();
+          }
+        });
         this.gunMeshes.delete(id);
       }
     }
   }
 
-  private syncBombs(sim: ArenaSimulation): void {
+  private syncBombs(sim: ArenaSimulation, timeSec: number): void {
     const activeIds = new Set<number>();
+    const pulse =
+      RENDER.DANGER_RING_BASE_OPACITY +
+      Math.sin(timeSec * RENDER.DANGER_RING_PULSE_SPEED) * RENDER.DANGER_RING_PULSE_OPACITY;
+
     for (const b of sim.bombs) {
       activeIds.add(b.id);
       let entry = this.bombMeshes.get(b.id);
@@ -470,45 +672,102 @@ export class ArenaRenderer {
           new THREE.MeshStandardMaterial({
             color: b.color,
             emissive: b.color,
-            emissiveIntensity: 0.55,
-            roughness: 0.3
+            emissiveIntensity: 0.65,
+            roughness: 0.28
           })
         );
         const shadow = new THREE.Mesh(
           this.shadowGeom,
           new THREE.MeshBasicMaterial({
-            color: b.color,
+            color: 0x030712,
             transparent: true,
-            opacity: 0.35,
+            opacity: 0.42,
             depthWrite: false
           })
         );
+        const dangerRing = new THREE.Mesh(
+          this.dangerRingGeom,
+          new THREE.MeshBasicMaterial({
+            color: b.color,
+            transparent: true,
+            opacity: RENDER.DANGER_RING_BASE_OPACITY,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        const trailBeads: THREE.Mesh[] = [];
+        for (let k = 0; k < RENDER.BOMB_TRAIL_BEADS; k++) {
+          const bead = new THREE.Mesh(
+            this.bombTrailGeom,
+            new THREE.MeshBasicMaterial({
+              color: b.color,
+              transparent: true,
+              opacity: RENDER.BOMB_TRAIL_OPACITY * (1 - k / (RENDER.BOMB_TRAIL_BEADS + 1)),
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          this.scene.add(bead);
+          trailBeads.push(bead);
+        }
         this.scene.add(mesh);
         this.scene.add(shadow);
-        entry = { mesh, shadow };
+        this.scene.add(dangerRing);
+        entry = { mesh, shadow, dangerRing, trailBeads };
         this.bombMeshes.set(b.id, entry);
       }
       entry.mesh.position.set(b.pos.x, b.pos.y, b.pos.z);
       entry.mesh.rotation.x += 0.14;
       entry.mesh.rotation.z += 0.11;
+
+      // Trailing luminous arc beads behind the bomb
+      for (let k = 0; k < entry.trailBeads.length; k++) {
+        const dtBack = (k + 1) * RENDER.BOMB_TRAIL_SPACING;
+        const bx = b.pos.x - b.vel.x * dtBack;
+        const by = Math.max(
+          0.08,
+          b.pos.y - b.vel.y * dtBack - 0.5 * b.gravity * dtBack * dtBack
+        );
+        const bz = b.pos.z - b.vel.z * dtBack;
+        const bead = entry.trailBeads[k];
+        bead.position.set(bx, by, bz);
+        bead.scale.setScalar(1 - k * 0.18);
+      }
+
       const surfaceY = this.getSurfaceHeightAt(b.pos.x, b.pos.z, b.pos.y);
-      entry.shadow.position.set(b.pos.x, surfaceY + 0.03, b.pos.z);
-      entry.shadow.scale.setScalar(0.55);
+      entry.shadow.position.set(b.pos.x, surfaceY + 0.025, b.pos.z);
+      entry.shadow.scale.setScalar(0.5);
+
+      entry.dangerRing.position.set(b.pos.x, surfaceY + 0.04, b.pos.z);
+      entry.dangerRing.scale.setScalar(b.blastRadius);
+      (entry.dangerRing.material as THREE.MeshBasicMaterial).opacity = pulse;
     }
 
     for (const [id, entry] of this.bombMeshes) {
       if (!activeIds.has(id)) {
         this.scene.remove(entry.mesh);
         this.scene.remove(entry.shadow);
+        this.scene.remove(entry.dangerRing);
         (entry.mesh.material as THREE.Material).dispose();
         (entry.shadow.material as THREE.Material).dispose();
+        (entry.dangerRing.material as THREE.Material).dispose();
+        for (const bead of entry.trailBeads) {
+          this.scene.remove(bead);
+          (bead.material as THREE.Material).dispose();
+        }
         this.bombMeshes.delete(id);
       }
     }
   }
 
-  private syncPods(sim: ArenaSimulation): void {
+  private syncPods(sim: ArenaSimulation, timeSec: number): void {
     const activeIds = new Set<number>();
+    const pulse =
+      RENDER.DANGER_RING_BASE_OPACITY * 0.8 +
+      Math.sin(timeSec * RENDER.DANGER_RING_PULSE_SPEED * 0.8) *
+        (RENDER.DANGER_RING_PULSE_OPACITY * 0.75);
+
     for (const p of sim.pods) {
       activeIds.add(p.id);
       let entry = this.podMeshes.get(p.id);
@@ -524,7 +783,7 @@ export class ArenaRenderer {
           new THREE.MeshStandardMaterial({
             color: p.color,
             emissive: p.color,
-            emissiveIntensity: 0.45,
+            emissiveIntensity: 0.5,
             roughness: 0.35,
             metalness: 0.4
           })
@@ -538,9 +797,21 @@ export class ArenaRenderer {
             depthWrite: false
           })
         );
+        const dangerRing = new THREE.Mesh(
+          this.dangerRingGeom,
+          new THREE.MeshBasicMaterial({
+            color: p.color,
+            transparent: true,
+            opacity: RENDER.DANGER_RING_BASE_OPACITY * 0.8,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
         this.scene.add(mesh);
         this.scene.add(shadow);
-        entry = { mesh, shadow };
+        this.scene.add(dangerRing);
+        entry = { mesh, shadow, dangerRing };
         this.podMeshes.set(p.id, entry);
       }
       entry.mesh.position.set(p.pos.x, p.pos.y, p.pos.z);
@@ -551,14 +822,21 @@ export class ArenaRenderer {
       const surfaceY = this.getSurfaceHeightAt(p.pos.x, p.pos.z, p.pos.y);
       entry.shadow.position.set(p.pos.x, surfaceY + 0.025, p.pos.z);
       entry.shadow.scale.setScalar(0.45);
+
+      entry.dangerRing.position.set(p.pos.x, surfaceY + 0.038, p.pos.z);
+      entry.dangerRing.scale.setScalar(p.phase === 'active' ? p.blastRadius * 0.85 : p.triggerRadius);
+      (entry.dangerRing.material as THREE.MeshBasicMaterial).opacity =
+        p.phase === 'active' ? pulse : pulse * 0.5;
     }
 
     for (const [id, entry] of this.podMeshes) {
       if (!activeIds.has(id)) {
         this.scene.remove(entry.mesh);
         this.scene.remove(entry.shadow);
+        this.scene.remove(entry.dangerRing);
         (entry.mesh.material as THREE.Material).dispose();
         (entry.shadow.material as THREE.Material).dispose();
+        (entry.dangerRing.material as THREE.Material).dispose();
         this.podMeshes.delete(id);
       }
     }
