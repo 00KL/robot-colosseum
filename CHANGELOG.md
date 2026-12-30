@@ -6,6 +6,8 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 - Texturas procedurais leves (`THREE.CanvasTexture` em `src/render/textures.ts`) geradas uma única vez no boot para o piso Holosseum (gradiente radial metálico, placas modulares com micro-rebites, anéis concêntricos e perímetro de atenção), paredes energéticas com *scanlines* holográficas e obstáculos metálicos com faixa ciano.
 - Diorama completo do Holosseum com pedestal estrutural chanfrado, 4 pilares luminosos externos, 2 anéis holográficos gigantes contra-rotativos e iluminação de 3 pontos (Key + Fill ciano + Rim traseiro).
