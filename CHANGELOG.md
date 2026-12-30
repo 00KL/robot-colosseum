@@ -1,0 +1,19 @@
+# Changelog
+
+Todas as mudanças notáveis do projeto **Custom Arena** serão documentadas neste arquivo.
+
+O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico simples.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-30
+
+### Added
+- Estrutura inicial em TypeScript + Three.js + Vite com loop determinístico de **60 Hz** desacoplado do `requestAnimationFrame`.
+- Parâmetros centralizados em `src/config/physics.ts` e `src/config/parts.ts`.
+- Gerador procedural de modelos glTF 2.0 binários (`scripts/generate-models.mjs`) criando `body-shining.glb`, `body-raider.glb`, `body-vanisher.glb` e `arena-block.glb` em `public/models/`.
+- *Basic Arena* estilo Holosseum com 4 obstáculos baixos, paredes sólidas translúcidas, *blob shadows* e câmera dinâmica compartilhada com *zoom* e *pan*.
+- Combate 1v1 contra IA básica 60 Hz com 3 Bodies (*Shining Fighter*, *Little Raider*, *Strike Vanisher*), 3 Guns (*Basic*, *Gatling*, *Sniper*), 3 Bombs (*Standard*, *Gemini*, *Freeze*), 3 Pods (*Seeker*, *Spider*, *Satellite*) e 3 Legs (*Standard*, *High Jump*, *Formula*).
+- Mecânicas centrais inspiradas em *Custom Robo* (`GXCE01`): salto solo/aéreo, Air Dash em frames (`startup` → `active` → `recovery`), homing angular limitado nas Guns, arco balístico nas Bombs, Pods autônomos e ciclo completo **Knockdown → Down → Rebirth**.
+- Suporte a controles de **Teclado + Mouse** e **Xbox Controller** (USB/Bluetooth no macOS via Gamepad API) com *deadzone* configurável (`0.12–0.15`).
+- Tela de setup inicial, HUD de batalha (HP, Down Gauge, estado e cooldowns) e tela de resultado com revanche rápida.
