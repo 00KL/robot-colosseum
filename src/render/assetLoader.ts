@@ -8,12 +8,19 @@ import {
   type Loadout,
   type PaintSchemeId
 } from '../config/parts';
+import { RENDER } from '../config/physics';
 
 export interface LoadedModels {
   bodies: Record<string, THREE.Group>;
   guns: Record<string, THREE.Group>;
   legs: Record<string, THREE.Group>;
   obstacleBlock: THREE.Group;
+  urbanBuilding: THREE.Group;
+}
+
+export interface SurfaceTextureSet {
+  mechaArmorMap?: THREE.Texture;
+  weaponMetalMap?: THREE.Texture;
 }
 
 const STANDARD_MATERIAL_SLOTS = [
@@ -27,13 +34,18 @@ const STANDARD_MATERIAL_SLOTS = [
 export class AssetLoader {
   private loader = new GLTFLoader();
   private cache = new Map<string, THREE.Group>();
+  private surfaceTextures: SurfaceTextureSet = {};
+
+  public setSurfaceTextures(textures: SurfaceTextureSet): void {
+    this.surfaceTextures = textures;
+  }
 
   public async loadAll(): Promise<LoadedModels> {
     const bodyEntries = Object.entries(BODY_MODEL_FILES);
     const gunEntries = Object.entries(GUN_MODEL_FILES);
     const legsEntries = Object.entries(LEGS_MODEL_FILES);
 
-    const [bodyResults, gunResults, legsResults, obstacleBlock] = await Promise.all([
+    const [bodyResults, gunResults, legsResults, obstacleBlock, urbanBuilding] = await Promise.all([
       Promise.all(
         bodyEntries.map(async ([id, url]) => [
           id,
@@ -52,14 +64,16 @@ export class AssetLoader {
           await this.loadModelWithFallback(url, () => this.createFallbackLegs())
         ] as const)
       ),
-      this.loadModelWithFallback('/models/arena-block.glb', () => this.createFallbackBlock())
+      this.loadModelWithFallback('/models/arena-block.glb', () => this.createFallbackBlock()),
+      this.loadModelWithFallback('/models/arena-building.glb', () => this.createFallbackBlock())
     ]);
 
     return {
       bodies: Object.fromEntries(bodyResults),
       guns: Object.fromEntries(gunResults),
       legs: Object.fromEntries(legsResults),
-      obstacleBlock
+      obstacleBlock,
+      urbanBuilding
     };
   }
 
@@ -78,8 +92,8 @@ export class AssetLoader {
   }
 
   /**
-   * Assembles an articulated mecha from cached Body + Gun + Legs templates with unique materials
-   * and applies either the selected paint palette or the Body's factory colors onto attachments.
+   * Assembles an articulated Mobile Frame mecha from cached Body + Gun + Legs templates,
+   * applies Nano Banana PBR armor/gunmetal detail maps + bump relief, and applies the chosen paint palette.
    */
   public assembleRoboModel(models: LoadedModels, loadout: Loadout): THREE.Group {
     const bodyTemplate = models.bodies[loadout.body] ?? models.bodies.shining;
@@ -87,8 +101,6 @@ export class AssetLoader {
     const legsTemplate = models.legs[loadout.legs] ?? models.legs.standard;
 
     const assembled = this.cloneWithUniqueMaterials(bodyTemplate);
-
-    // Extract factory palette from the body before mounting attachments
     const factoryPalette = this.extractMaterialPalette(assembled);
 
     const gunMount = assembled.getObjectByName('gun_mount');
@@ -111,8 +123,39 @@ export class AssetLoader {
 
     const paintId: PaintSchemeId = loadout.paint ?? 'factory';
     this.applyPaintScheme(assembled, paintId, factoryPalette);
+    this.applySurfaceDetailMaps(assembled);
 
     return assembled;
+  }
+
+  private applySurfaceDetailMaps(root: THREE.Object3D): void {
+    const armorMap = this.surfaceTextures.mechaArmorMap;
+    const weaponMap = this.surfaceTextures.weaponMetalMap;
+
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshStandardMaterial)) {
+        return;
+      }
+      const mat = obj.material;
+      const slot = mat.name;
+
+      if ((slot === 'armor_primary' || slot === 'armor_secondary') && armorMap) {
+        mat.map = armorMap;
+        mat.bumpMap = armorMap;
+        mat.bumpScale = RENDER.ARMOR_BUMP_SCALE;
+        mat.needsUpdate = true;
+      } else if (slot === 'frame_dark' && weaponMap) {
+        mat.map = weaponMap;
+        mat.bumpMap = weaponMap;
+        mat.bumpScale = RENDER.WEAPON_BUMP_SCALE;
+        mat.color.multiplyScalar(1.45);
+        mat.needsUpdate = true;
+      } else if (slot === 'visor_glow') {
+        mat.emissiveIntensity = 1.85;
+        mat.roughness = 0.14;
+        mat.needsUpdate = true;
+      }
+    });
   }
 
   public applyPaintScheme(

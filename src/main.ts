@@ -18,7 +18,7 @@ import {
   type PaintSchemeId,
   type PodId
 } from './config/parts';
-import { AI, SIMULATION } from './config/physics';
+import { AI, ARENA_PRESETS, DEFAULT_ARENA, SIMULATION, type ArenaId } from './config/physics';
 import { InputManager } from './input/inputManager';
 import { ArenaRenderer } from './render/arenaRenderer';
 import { AssetLoader } from './render/assetLoader';
@@ -46,6 +46,12 @@ function pickRandomCpuPreset(): CpuPresetId {
   return keys[Math.floor(Math.random() * keys.length)];
 }
 
+function pickNextArena(current: ArenaId): ArenaId {
+  const keys = Object.keys(ARENA_PRESETS) as ArenaId[];
+  const idx = keys.indexOf(current);
+  return keys[(idx + 1) % keys.length];
+}
+
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
   if (!canvas) {
@@ -57,6 +63,7 @@ async function bootstrap(): Promise<void> {
 
   let currentP1: Loadout = { ...DEFAULT_P1_LOADOUT };
   let currentCpu: CpuPresetId = DEFAULT_CPU_PRESET;
+  let currentArena: ArenaId = DEFAULT_ARENA;
   let bot1Loadout: Loadout = { ...DEFAULT_P1_LOADOUT };
   let bot2Loadout: Loadout = { ...CPU_PRESETS[currentCpu].loadout };
 
@@ -66,17 +73,18 @@ async function bootstrap(): Promise<void> {
   let botMatchIndex = 0;
   let spectatorRematchTimer = 0;
 
-  const sim = new ArenaSimulation(currentP1, CPU_PRESETS[currentCpu].loadout);
+  const sim = new ArenaSimulation(currentP1, CPU_PRESETS[currentCpu].loadout, currentArena);
   const aiP1 = new BasicAIController(inferAiPresetForLoadout(currentP1), 1);
   const aiP2 = new BasicAIController(currentCpu, 2);
   const renderer = new ArenaRenderer(canvas, assets, models);
   const input = new InputManager(canvas);
 
-  const startHumanBattle = (p1: Loadout, cpu: CpuPresetId): void => {
+  const startHumanBattle = (p1: Loadout, cpu: CpuPresetId, arena: ArenaId): void => {
     matchMode = 'p1_vs_cpu';
     currentP1 = { ...p1 };
     currentCpu = cpu;
-    sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout);
+    currentArena = arena;
+    sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout, currentArena);
     aiP2.reset(currentCpu, 2);
     resultShown = false;
     spectatorRematchTimer = 0;
@@ -85,12 +93,18 @@ async function bootstrap(): Promise<void> {
     hud.updateHud(sim);
   };
 
-  const startBotVsBotBattle = (l1: Loadout, l2: Loadout, preset2?: CpuPresetId): void => {
+  const startBotVsBotBattle = (
+    l1: Loadout,
+    l2: Loadout,
+    arena: ArenaId,
+    preset2?: CpuPresetId
+  ): void => {
     matchMode = 'bot_vs_bot';
     botMatchIndex++;
+    currentArena = arena;
     bot1Loadout = { ...l1 };
     bot2Loadout = { ...l2 };
-    sim.reset(bot1Loadout, bot2Loadout);
+    sim.reset(bot1Loadout, bot2Loadout, arena);
     aiP1.reset(inferAiPresetForLoadout(bot1Loadout), botMatchIndex * 2 + 1);
     aiP2.reset(preset2 ?? inferAiPresetForLoadout(bot2Loadout), botMatchIndex * 2 + 2);
     resultShown = false;
@@ -101,13 +115,13 @@ async function bootstrap(): Promise<void> {
   };
 
   const hud = new HudController({
-    onStartBattle: (p1, cpu) => {
-      startHumanBattle(p1, cpu);
+    onStartBattle: (p1, cpu, arena) => {
+      startHumanBattle(p1, cpu, arena);
     },
-    onStartBotVsBot: (p1, cpu) => {
+    onStartBotVsBot: (p1, cpu, arena) => {
       currentP1 = { ...p1 };
       currentCpu = cpu;
-      startBotVsBotBattle(currentP1, CPU_PRESETS[currentCpu].loadout, currentCpu);
+      startBotVsBotBattle(currentP1, CPU_PRESETS[currentCpu].loadout, arena, currentCpu);
     },
     onResumeBattle: () => {
       if (mode === 'paused') {
@@ -118,36 +132,39 @@ async function bootstrap(): Promise<void> {
     onRematch: () => {
       if (matchMode === 'bot_vs_bot') {
         const nextPreset2 = pickRandomCpuPreset();
-        startBotVsBotBattle(createRandomLoadout(), createRandomLoadout(), nextPreset2);
+        const nextArena = pickNextArena(currentArena);
+        startBotVsBotBattle(createRandomLoadout(), createRandomLoadout(), nextArena, nextPreset2);
       } else {
-        startHumanBattle(currentP1, currentCpu);
+        startHumanBattle(currentP1, currentCpu, currentArena);
       }
     },
     onBackToSetup: () => {
       mode = 'setup';
       resultShown = false;
       spectatorRematchTimer = 0;
-      sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout);
+      sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout, currentArena);
       renderer.updateGaragePreview(currentP1, false);
       hud.showSetup(false);
     },
     onDeadzoneChange: (value) => {
       input.setDeadzone(value);
     },
-    onPreviewLoadoutChange: (p1, cpu, triggerSwapPulse) => {
+    onPreviewLoadoutChange: (p1, cpu, arena, triggerSwapPulse) => {
       renderer.updateGaragePreview(p1, triggerSwapPulse);
       if (mode === 'setup') {
         currentP1 = { ...p1 };
         currentCpu = cpu;
-        sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout);
+        currentArena = arena;
+        sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout, currentArena);
       }
     }
   });
 
-  // Sync restored persisted loadout from localStorage into sim & 3D garage stage
+  // Sync restored persisted loadout & arena from localStorage
   currentP1 = hud.getSelectedLoadout();
   currentCpu = hud.getSelectedCpu();
-  sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout);
+  currentArena = hud.getSelectedArena();
+  sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout, currentArena);
   aiP2.reset(currentCpu, 2);
   renderer.updateGaragePreview(currentP1, false);
   hud.showSetup(false);
@@ -179,9 +196,10 @@ async function bootstrap(): Promise<void> {
     if (input.consumeRematchPressed() && (mode === 'playing' || mode === 'result')) {
       if (matchMode === 'bot_vs_bot') {
         const nextPreset2 = pickRandomCpuPreset();
-        startBotVsBotBattle(createRandomLoadout(), createRandomLoadout(), nextPreset2);
+        const nextArena = pickNextArena(currentArena);
+        startBotVsBotBattle(createRandomLoadout(), createRandomLoadout(), nextArena, nextPreset2);
       } else {
-        startHumanBattle(currentP1, currentCpu);
+        startHumanBattle(currentP1, currentCpu, currentArena);
       }
     }
 
@@ -197,7 +215,8 @@ async function bootstrap(): Promise<void> {
                 sim.guns,
                 sim.bombs,
                 sim.pods,
-                sim.blasts
+                sim.blasts,
+                sim.obstacles
               )
             : input.sampleTickInput();
         const p2Input = aiP2.computeInput(
@@ -206,7 +225,8 @@ async function bootstrap(): Promise<void> {
           sim.guns,
           sim.bombs,
           sim.pods,
-          sim.blasts
+          sim.blasts,
+          sim.obstacles
         );
         sim.step(p1Input, p2Input);
         renderer.notifySimEvents(sim);
@@ -225,12 +245,13 @@ async function bootstrap(): Promise<void> {
         }
       }
 
-      // Auto-queue next randomized Bot vs Bot fight in spectator mode
+      // Auto-queue next randomized Bot vs Bot fight rotating through all 3 realistic virtual arenas
       if (mode === 'result' && matchMode === 'bot_vs_bot' && spectatorRematchTimer > 0) {
         spectatorRematchTimer -= clampedDt;
         if (spectatorRematchTimer <= 0) {
           const nextPreset2 = pickRandomCpuPreset();
-          startBotVsBotBattle(createRandomLoadout(), createRandomLoadout(), nextPreset2);
+          const nextArena = pickNextArena(currentArena);
+          startBotVsBotBattle(createRandomLoadout(), createRandomLoadout(), nextArena, nextPreset2);
         } else {
           hud.showResult(sim, true, spectatorRematchTimer);
         }
@@ -238,7 +259,6 @@ async function bootstrap(): Promise<void> {
 
       hud.updateHud(sim);
     } else {
-      // Avoid stale backlog while paused or in garage
       accumulator = 0;
     }
 

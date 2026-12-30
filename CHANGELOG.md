@@ -6,8 +6,26 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30 — "G-FRAME PROTOCOL"
+
 ### Added
-- Modo espectador **Bot vs Bot (Ao Vivo)** acessível direto da Garagem 3D com duas IAs independentes (`aiP1` + `aiP2` com seeds distintas e inferência de estilo de combate para o loadout do BOT 1), HUD dedicado (`BOT 1` vs `BOT 2`) e auto-revanche contínuo com sorteio de loadouts/pinturas após o término de cada luta.
+- **Texturas PBR & VFX geradas com IA (Nano Banana)** em `public/textures/`:
+  - `mecha-armor-panel.jpg` (placas de titânio estilo Gundam com linhas de painel e micro-rebites aplicadas como `map` + `bumpMap` em todos os chassis e pinturas).
+  - `weapon-metal.jpg` (aço gunmetal militar anodizado para armas, articulações e estruturas).
+  - `arena-orbital-floor.jpg` (deck metálico de lançamento orbital com grade holográfica ciano e faixas industriais).
+  - `arena-urban-floor.jpg` (interseção urbana de asfalto/concreto realista com malha holográfica de simulação).
+  - `arena-colony-skybox.jpg` (sky-dome panorâmico de colônia espacial O'Neill com malha geodésica virtual rotativa).
+  - `beam-flare-sprite.jpg` (sprite aditivo de brilho estelar para tiros de beam rifle, muzzle flash, impactos e explosões).
+- **Modelos 3D estilo Gundam / Mobile Suit** em `scripts/generate-models.mjs` (suporte a geometrias cilíndricas + caixas chanfradas):
+  - **6 Mobile Frames detalhados:** `RX-01 Shining Frame` (V-fin dourada, beam sabers dorsais, saias articuladas), `MR-04 Raider Scout` (radome de ombro e antenas), `SV-09 Phantom Frame`, `MG-88 Heavy Titan` (quad-verniers e pods de mísseis), `AB-07 Seraph Wing` (4 pares de asas articuladas) e `TF-12 Delta Vector` (turbinas e lemes delta).
+  - **6 Armas Militares-Mecha realistas:** `RX Beam Rifle` (cano cilíndrico, E-pac e mira óptica), `G-06 Rotary Gatling` (6 canos rotativos + tambor lateral), `Rail Sniper Cannon` (trilhos duplos + luneta), `Tri-Scatter Bazooka`, `Thermite Plasma Gun` e `Harmonic Beam Cannon`.
+  - **Novo obstáculo urbano** (`arena-building.glb`) com janelas iluminadas, antena e moldura holográfica.
+- **3 Arenas Realistas de Simulação Virtual** selecionáveis na Garagem 3D e rotacionadas automaticamente no modo Bot vs Bot:
+  - *Orbital Hangar Deck* (pórticos industriais de hangar espacial + deck orbital).
+  - *Sector-07 Urban Sim* (5 bunkers urbanos + skyline 360° de arranha-céus com janelas iluminadas e linhas holográficas).
+  - *Neo Holosseum Core* (câmara cibernética com corredores abertos e anéis orbitais).
+- **Tiros, Muzzle Flash e Explosões Multi-Camada:** feixes estilo Gundam (núcleo branco incandescente + halo aditivo + sprite flare da Nano Banana + anéis de choque no Rail Sniper), *muzzle flash* na ponta exata do cano, explosões em 3 camadas (flash branco + plasma + malha energética) e *pool* de 20 sprites de brilho em `src/render/vfxSystem.ts`.
+- Modo espectador **Bot vs Bot (Ao Vivo)** acessível direto da Garagem 3D com duas IAs independentes (`aiP1` + `aiP2` com seeds distintas e inferência de estilo de combate para o loadout do BOT 1), HUD dedicado (`BOT 1` vs `BOT 2`) e auto-revanche contínuo com sorteio de loadouts/pinturas e rotação das 3 arenas.
 
 ## [0.2.0] - 2026-12-30
 

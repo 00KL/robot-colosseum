@@ -17,20 +17,32 @@ import {
   type PaintSchemeId,
   type PodId
 } from '../config/parts';
-import { GARAGE, INPUT, SIMULATION } from '../config/physics';
+import {
+  ARENA_PRESETS,
+  DEFAULT_ARENA,
+  GARAGE,
+  INPUT,
+  SIMULATION,
+  type ArenaId
+} from '../config/physics';
 import type { InputMeta } from '../input/inputManager';
 import { clamp } from '../sim/math';
 import type { ArenaSimulation } from '../sim/simulation';
 import type { LifeState, RoboState } from '../sim/types';
 
 export interface HudCallbacks {
-  onStartBattle: (p1: Loadout, cpu: CpuPresetId) => void;
-  onStartBotVsBot: (p1: Loadout, cpu: CpuPresetId) => void;
+  onStartBattle: (p1: Loadout, cpu: CpuPresetId, arena: ArenaId) => void;
+  onStartBotVsBot: (p1: Loadout, cpu: CpuPresetId, arena: ArenaId) => void;
   onResumeBattle: () => void;
   onRematch: () => void;
   onBackToSetup: () => void;
   onDeadzoneChange: (value: number) => void;
-  onPreviewLoadoutChange: (p1: Loadout, cpu: CpuPresetId, triggerSwapPulse: boolean) => void;
+  onPreviewLoadoutChange: (
+    p1: Loadout,
+    cpu: CpuPresetId,
+    arena: ArenaId,
+    triggerSwapPulse: boolean
+  ) => void;
 }
 
 interface ComputedStats {
@@ -45,6 +57,7 @@ interface ComputedStats {
 interface SavedGarageData {
   loadout?: Partial<Loadout>;
   cpu?: string;
+  arena?: string;
   deadzone?: number;
 }
 
@@ -61,6 +74,7 @@ export class HudController {
   private selBomb = this.mustGet<HTMLSelectElement>('sel-bomb');
   private selPod = this.mustGet<HTMLSelectElement>('sel-pod');
   private selLegs = this.mustGet<HTMLSelectElement>('sel-legs');
+  private selArena = this.mustGet<HTMLSelectElement>('sel-arena');
   private selCpu = this.mustGet<HTMLSelectElement>('sel-cpu');
 
   private paintSwatchesEl = this.mustGet('paint-swatches');
@@ -70,6 +84,7 @@ export class HudController {
   private descPod = this.mustGet('desc-pod');
   private descLegs = this.mustGet('desc-legs');
   private descPaint = this.mustGet('desc-paint');
+  private descArena = this.mustGet('desc-arena');
   private descCpu = this.mustGet('desc-cpu');
   private statsSummary = this.mustGet('stats-summary');
 
@@ -129,6 +144,7 @@ export class HudController {
     this.populateSelect(this.selBomb, Object.values(BOMBS), restored.loadout.bomb);
     this.populateSelect(this.selPod, Object.values(PODS), restored.loadout.pod);
     this.populateSelect(this.selLegs, Object.values(LEGS), restored.loadout.legs);
+    this.populateSelect(this.selArena, Object.values(ARENA_PRESETS), restored.arena);
     this.populateSelect(this.selCpu, Object.values(CPU_PRESETS), restored.cpu);
 
     this.rangeDeadzone.value = restored.deadzone.toFixed(3);
@@ -139,18 +155,30 @@ export class HudController {
     const onPartChange = () => {
       this.refreshSetupDescriptions(true);
       this.saveGarageState();
-      this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), true);
+      this.callbacks.onPreviewLoadoutChange(
+        this.getSelectedLoadout(),
+        this.getSelectedCpu(),
+        this.getSelectedArena(),
+        true
+      );
     };
 
     for (const sel of [this.selBody, this.selGun, this.selBomb, this.selPod, this.selLegs]) {
       sel.addEventListener('change', onPartChange);
     }
 
-    this.selCpu.addEventListener('change', () => {
+    const onEnvChange = () => {
       this.refreshSetupDescriptions(false);
       this.saveGarageState();
-      this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), false);
-    });
+      this.callbacks.onPreviewLoadoutChange(
+        this.getSelectedLoadout(),
+        this.getSelectedCpu(),
+        this.getSelectedArena(),
+        false
+      );
+    };
+    this.selCpu.addEventListener('change', onEnvChange);
+    this.selArena.addEventListener('change', onEnvChange);
 
     this.rangeDeadzone.addEventListener('input', () => {
       const dz = parseFloat(this.rangeDeadzone.value);
@@ -165,12 +193,20 @@ export class HudController {
 
     this.btnBotBattle.addEventListener('click', () => {
       this.saveGarageState();
-      this.callbacks.onStartBotVsBot(this.getSelectedLoadout(), this.getSelectedCpu());
+      this.callbacks.onStartBotVsBot(
+        this.getSelectedLoadout(),
+        this.getSelectedCpu(),
+        this.getSelectedArena()
+      );
     });
 
     this.btnStart.addEventListener('click', () => {
       this.saveGarageState();
-      this.callbacks.onStartBattle(this.getSelectedLoadout(), this.getSelectedCpu());
+      this.callbacks.onStartBattle(
+        this.getSelectedLoadout(),
+        this.getSelectedCpu(),
+        this.getSelectedArena()
+      );
     });
     this.btnResume.addEventListener('click', () => this.callbacks.onResumeBattle());
     this.btnRematch.addEventListener('click', () => this.callbacks.onRematch());
@@ -193,6 +229,10 @@ export class HudController {
 
   public getSelectedCpu(): CpuPresetId {
     return this.selCpu.value as CpuPresetId;
+  }
+
+  public getSelectedArena(): ArenaId {
+    return this.selArena.value as ArenaId;
   }
 
   public getSelectedDeadzone(): number {
@@ -311,7 +351,12 @@ export class HudController {
         this.updatePaintSwatchSelection();
         this.refreshSetupDescriptions(false);
         this.saveGarageState();
-        this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), true);
+        this.callbacks.onPreviewLoadoutChange(
+          this.getSelectedLoadout(),
+          this.getSelectedCpu(),
+          this.getSelectedArena(),
+          true
+        );
       });
       this.paintSwatchesEl.appendChild(btn);
     }
@@ -331,11 +376,17 @@ export class HudController {
     this.selBomb.value = pick(Object.keys(BOMBS) as BombId[]);
     this.selPod.value = pick(Object.keys(PODS) as PodId[]);
     this.selLegs.value = pick(Object.keys(LEGS) as LegsId[]);
+    this.selArena.value = pick(Object.keys(ARENA_PRESETS) as ArenaId[]);
     this.selectedPaint = pick(Object.keys(PAINT_SCHEMES) as PaintSchemeId[]);
     this.updatePaintSwatchSelection();
     this.refreshSetupDescriptions(true);
     this.saveGarageState();
-    this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), true);
+    this.callbacks.onPreviewLoadoutChange(
+      this.getSelectedLoadout(),
+      this.getSelectedCpu(),
+      this.getSelectedArena(),
+      true
+    );
   }
 
   private computeStats(loadout: Loadout): ComputedStats {
@@ -368,6 +419,7 @@ export class HudController {
   private refreshSetupDescriptions(highlightDiff: boolean): void {
     const loadout = this.getSelectedLoadout();
     const cpu = CPU_PRESETS[this.getSelectedCpu()];
+    const arena = ARENA_PRESETS[this.getSelectedArena()];
     const body = BODIES[loadout.body];
     const gun = GUNS[loadout.gun];
     const bomb = BOMBS[loadout.bomb];
@@ -384,6 +436,7 @@ export class HudController {
     this.descPod.textContent = pod.description;
     this.descLegs.textContent = legs.description;
     this.descPaint.textContent = paint.description;
+    this.descArena.textContent = arena.description;
     this.descCpu.textContent = cpu.description;
 
     const cur = this.computeStats(loadout);
@@ -477,6 +530,7 @@ export class HudController {
       const payload: SavedGarageData = {
         loadout: this.getSelectedLoadout(),
         cpu: this.getSelectedCpu(),
+        arena: this.getSelectedArena(),
         deadzone: this.getSelectedDeadzone()
       };
       window.localStorage.setItem(GARAGE.STORAGE_KEY, JSON.stringify(payload));
@@ -485,10 +539,16 @@ export class HudController {
     }
   }
 
-  private loadSavedGarage(): { loadout: Loadout; cpu: CpuPresetId; deadzone: number } {
+  private loadSavedGarage(): {
+    loadout: Loadout;
+    cpu: CpuPresetId;
+    arena: ArenaId;
+    deadzone: number;
+  } {
     const fallback = {
       loadout: { ...DEFAULT_P1_LOADOUT },
       cpu: DEFAULT_CPU_PRESET,
+      arena: DEFAULT_ARENA,
       deadzone: INPUT.DEFAULT_DEADZONE as number
     };
     try {
@@ -509,6 +569,10 @@ export class HudController {
         parsed.cpu && parsed.cpu in CPU_PRESETS
           ? (parsed.cpu as CpuPresetId)
           : fallback.cpu;
+      const arena =
+        parsed.arena && parsed.arena in ARENA_PRESETS
+          ? (parsed.arena as ArenaId)
+          : fallback.arena;
       const deadzone =
         typeof parsed.deadzone === 'number' && Number.isFinite(parsed.deadzone)
           ? clamp(parsed.deadzone, INPUT.MIN_DEADZONE, INPUT.MAX_DEADZONE)
@@ -517,6 +581,7 @@ export class HudController {
       return {
         loadout: { body, gun, bomb, pod, legs, paint },
         cpu,
+        arena,
         deadzone
       };
     } catch {

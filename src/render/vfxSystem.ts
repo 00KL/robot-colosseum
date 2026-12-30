@@ -31,9 +31,21 @@ interface PooledRing {
   riseSpeed: number;
 }
 
+interface PooledFlare {
+  active: boolean;
+  sprite: THREE.Sprite;
+  material: THREE.SpriteMaterial;
+  age: number;
+  life: number;
+  startScale: number;
+  endScale: number;
+}
+
 /**
- * Lightweight object-pooled VFX system (pre-allocated InstancedMesh particles + pooled shockwave rings).
- * Zero per-frame geometry or material allocation/disposal.
+ * Lightweight object-pooled VFX system:
+ * - Pre-allocated InstancedMesh geometric sparks/shards (1 draw call)
+ * - Pre-allocated shockwave/impulse rings
+ * - Pre-allocated additive Nano Banana beam-flare sprites for vivid impact & thruster flashes
  */
 export class VfxSystem {
   private instancedParticles: THREE.InstancedMesh;
@@ -43,16 +55,19 @@ export class VfxSystem {
   private rings: PooledRing[] = [];
   private ringCursor = 0;
 
+  private flares: PooledFlare[] = [];
+  private flareCursor = 0;
+
   private dummy = new THREE.Object3D();
   private tmpColor = new THREE.Color();
 
-  constructor(scene: THREE.Scene) {
-    // 1. Pre-allocated instanced geometric particle pool (1 draw call for all particles)
+  constructor(scene: THREE.Scene, beamFlareMap?: THREE.Texture) {
+    // 1. Pre-allocated instanced geometric particle pool
     const particleGeom = new THREE.OctahedronGeometry(0.5, 0);
     const particleMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -122,6 +137,31 @@ export class VfxSystem {
         startScale: 0.3,
         endScale: 2.0,
         riseSpeed: 0
+      });
+    }
+
+    // 3. Pre-allocated additive flare sprites (Gundam beam impacts, thruster bursts & explosions)
+    for (let i = 0; i < VFX.FLARE_POOL_SIZE; i++) {
+      const material = new THREE.SpriteMaterial({
+        map: beamFlareMap ?? null,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.visible = false;
+      scene.add(sprite);
+
+      this.flares.push({
+        active: false,
+        sprite,
+        material,
+        age: 0,
+        life: VFX.FLARE_DEFAULT_LIFE,
+        startScale: 1.0,
+        endScale: 2.6
       });
     }
   }
@@ -204,7 +244,21 @@ export class VfxSystem {
       const scale = r.startScale + (r.endScale - r.startScale) * eased;
       r.mesh.scale.setScalar(scale);
       r.mesh.position.y += r.riseSpeed * safeDt;
-      r.material.opacity = (1 - t) * 0.78;
+      r.material.opacity = (1 - t) * 0.82;
+    }
+
+    for (const f of this.flares) {
+      if (!f.active) continue;
+      f.age += safeDt;
+      if (f.age >= f.life) {
+        f.active = false;
+        f.sprite.visible = false;
+        continue;
+      }
+      const t = f.age / f.life;
+      const scale = f.startScale + (f.endScale - f.startScale) * Math.sqrt(t);
+      f.sprite.scale.set(scale, scale, 1);
+      f.material.opacity = (1 - t) * (1 - t * 0.4);
     }
   }
 
@@ -233,10 +287,19 @@ export class VfxSystem {
       event.pos.y,
       event.pos.z,
       0.2,
-      1.25 * event.scale,
+      1.35 * event.scale,
       VFX.RING_DEFAULT_LIFE * 0.65,
       color,
       0.4
+    );
+    this.spawnFlare(
+      event.pos.x,
+      event.pos.y,
+      event.pos.z,
+      0.95 * event.scale,
+      2.4 * event.scale,
+      VFX.FLARE_DEFAULT_LIFE,
+      color
     );
   }
 
@@ -265,10 +328,19 @@ export class VfxSystem {
       Math.max(0.06, event.pos.y * 0.25),
       event.pos.z,
       0.4,
-      event.scale * 1.15,
+      event.scale * 1.25,
       VFX.RING_DEFAULT_LIFE,
       event.color,
       0.2
+    );
+    this.spawnFlare(
+      event.pos.x,
+      Math.max(0.5, event.pos.y),
+      event.pos.z,
+      1.6 * radiusScale,
+      4.4 * radiusScale,
+      VFX.FLARE_DEFAULT_LIFE * 1.45,
+      event.color
     );
   }
 
@@ -364,6 +436,15 @@ export class VfxSystem {
       event.color,
       0.25
     );
+    this.spawnFlare(
+      event.pos.x + dx * 0.35,
+      event.pos.y,
+      event.pos.z + dz * 0.35,
+      0.85,
+      2.1,
+      VFX.FLARE_DEFAULT_LIFE * 0.9,
+      event.color
+    );
   }
 
   private emitRebirth(event: VfxEvent): void {
@@ -403,6 +484,15 @@ export class VfxSystem {
       VFX.REBIRTH_RING_LIFE * 0.85,
       0xffffff,
       1.3
+    );
+    this.spawnFlare(
+      event.pos.x,
+      event.pos.y + 0.9,
+      event.pos.z,
+      1.4,
+      3.8,
+      VFX.REBIRTH_RING_LIFE * 0.75,
+      event.color
     );
   }
 
@@ -463,9 +553,33 @@ export class VfxSystem {
     r.endScale = endScale;
     r.riseSpeed = riseSpeed;
     r.material.color.setHex(colorHex);
-    r.material.opacity = 0.8;
+    r.material.opacity = 0.85;
     r.mesh.position.set(x, y, z);
     r.mesh.scale.setScalar(startScale);
     r.mesh.visible = true;
+  }
+
+  private spawnFlare(
+    x: number,
+    y: number,
+    z: number,
+    startScale: number,
+    endScale: number,
+    life: number,
+    colorHex: number
+  ): void {
+    const idx = this.flareCursor;
+    this.flareCursor = (this.flareCursor + 1) % this.flares.length;
+    const f = this.flares[idx];
+    f.active = true;
+    f.age = 0;
+    f.life = life;
+    f.startScale = startScale;
+    f.endScale = endScale;
+    f.material.color.setHex(colorHex);
+    f.material.opacity = 1.0;
+    f.sprite.position.set(x, y, z);
+    f.sprite.scale.set(startScale, startScale, 1);
+    f.sprite.visible = true;
   }
 }

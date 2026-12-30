@@ -42,11 +42,25 @@ export class GarageStage {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly assets: AssetLoader,
-    private readonly models: LoadedModels
+    private readonly models: LoadedModels,
+    skyboxMap?: THREE.Texture
   ) {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(GARAGE.BG_COLOR);
     this.scene.fog = new THREE.Fog(GARAGE.FOG_COLOR, GARAGE.FOG_NEAR, GARAGE.FOG_FAR);
+
+    if (skyboxMap) {
+      const backdropDome = new THREE.Mesh(
+        new THREE.SphereGeometry(22, 24, 16),
+        new THREE.MeshBasicMaterial({
+          map: skyboxMap,
+          side: THREE.BackSide,
+          color: 0x3b587a,
+          fog: false
+        })
+      );
+      this.scene.add(backdropDome);
+    }
 
     this.camera = new THREE.PerspectiveCamera(
       GARAGE.CAMERA_FOV,

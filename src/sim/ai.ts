@@ -1,4 +1,4 @@
-import { AI, SIMULATION } from '../config/physics';
+import { AI, ARENA, SIMULATION, type ObstacleBox } from '../config/physics';
 import { CPU_PRESETS, PODS, type CpuPresetId, type Loadout } from '../config/parts';
 import { lengthXZ, pointNearObstacleXZ, segmentBlockedByObstacleXZ } from './math';
 import type {
@@ -51,7 +51,8 @@ export class BasicAIController {
     guns: readonly GunProjectile[],
     bombs: readonly BombProjectile[],
     pods: readonly PodEntity[],
-    blasts: readonly BlastZone[] = []
+    blasts: readonly BlastZone[] = [],
+    obstacles: readonly ObstacleBox[] = ARENA.OBSTACLES
   ): InputFrame {
     const input: InputFrame = {
       moveX: 0,
@@ -191,7 +192,7 @@ export class BasicAIController {
 
     const lookAheadX = self.pos.x + moveX * AI.OBSTACLE_AVOID_DISTANCE;
     const lookAheadZ = self.pos.z + moveZ * AI.OBSTACLE_AVOID_DISTANCE;
-    const blockingBox = pointNearObstacleXZ(lookAheadX, lookAheadZ, 0.45);
+    const blockingBox = pointNearObstacleXZ(lookAheadX, lookAheadZ, 0.45, obstacles);
     if (blockingBox && self.pos.y < blockingBox.height) {
       const awayX = self.pos.x - blockingBox.x;
       const awayZ = self.pos.z - blockingBox.z;
@@ -235,7 +236,8 @@ export class BasicAIController {
       self.pos.x,
       self.pos.z,
       target.pos.x,
-      target.pos.z
+      target.pos.z,
+      obstacles
     );
 
     // Count active pods owned by AI

@@ -286,8 +286,8 @@ export interface CpuPreset {
 export const BODIES: Record<BodyId, BodyPart> = {
   shining: {
     id: 'shining',
-    name: 'Shining Fighter',
-    description: 'Equilibrado (estilo Ray-01): 1 salto + 1 air dash rápido e consistente.',
+    name: 'RX-01 Shining Frame',
+    description: 'Mobile Suit equilibrado: V-fin dourada, beam sabers dorsais, 1 salto + 1 air dash preciso.',
     modelFile: BODY_MODEL_FILES.shining,
     primaryColor: 0x2a76eb,
     accentColor: 0x38bdf8,
@@ -315,8 +315,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
   },
   raider: {
     id: 'raider',
-    name: 'Little Raider',
-    description: 'Alta mobilidade: salto duplo aéreo + air dash ágil, porém menor HP e resistência.',
+    name: 'MR-04 Raider Scout',
+    description: 'Unidade tática de reconhecimento: salto duplo aéreo, radar de ombro e air dash ágil.',
     modelFile: BODY_MODEL_FILES.raider,
     primaryColor: 0x1fc77a,
     accentColor: 0xfacc15,
@@ -344,8 +344,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
   },
   vanisher: {
     id: 'vanisher',
-    name: 'Strike Vanisher',
-    description: 'Furtivo de alta aceleração: air dash longo com camuflagem parcial e hitbox compacto.',
+    name: 'SV-09 Phantom Frame',
+    description: 'Chassi furtivo de lâminas dorsais: air dash longo com camuflagem óptica e hitbox compacto.',
     modelFile: BODY_MODEL_FILES.vanisher,
     primaryColor: 0xe02e56,
     accentColor: 0xf43f5e,
@@ -373,8 +373,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
   },
   grappler: {
     id: 'grappler',
-    name: 'Metal Grappler',
-    description: 'Tanque blindado: 1220 HP, Down Threshold alto, forte resistência a knockback e dash curto explosivo.',
+    name: 'MG-88 Heavy Titan',
+    description: 'Unidade de cerco blindada: 1220 HP, 4 propulsores pesados, resistência a knockback e dash explosivo.',
     modelFile: BODY_MODEL_FILES.grappler,
     primaryColor: 0x6b7a94,
     accentColor: 0xf59e0b,
@@ -402,8 +402,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
   },
   beauty: {
     id: 'beauty',
-    name: 'Aerial Beauty',
-    description: 'Domínio aéreo elegante: 2 Air Dashes consecutivos, queda suavizada e controle aéreo superior.',
+    name: 'AB-07 Seraph Wing',
+    description: 'Mobile Frame aéreo de asas múltiplas: 2 Air Dashes consecutivos e queda suavizada.',
     modelFile: BODY_MODEL_FILES.beauty,
     primaryColor: 0xa855f7,
     accentColor: 0xf472b6,
@@ -431,8 +431,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
   },
   flyer: {
     id: 'flyer',
-    name: 'Trick Flyer',
-    description: 'Chassi delta vetorial: curva o Air Dash em pleno voo conforme o direcional + aceleração aérea extrema.',
+    name: 'TF-12 Delta Vector',
+    description: 'Frame delta transformável: curva vetorial em pleno Air Dash + aceleração aérea extrema.',
     modelFile: BODY_MODEL_FILES.flyer,
     primaryColor: 0x0ea5e9,
     accentColor: 0x84cc16,
@@ -463,8 +463,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
 export const GUNS: Record<GunId, GunPart> = {
   basic: {
     id: 'basic',
-    name: 'Basic Gun',
-    description: 'Rajada de 3 disparos balanceados com homing angular suave.',
+    name: 'RX Beam Rifle',
+    description: 'Rifle de feixe padrão: rajada de 3 disparos de plasma balanceados com homing angular suave.',
     color: 0x38bdf8,
     projectileKind: 'bolt',
     burstCount: 3,
@@ -489,8 +489,8 @@ export const GUNS: Record<GunId, GunPart> = {
   },
   gatling: {
     id: 'gatling',
-    name: 'Gatling Gun',
-    description: 'Rajada de 5 projéteis rápidos com dispersão e homing moderado para pressão constante.',
+    name: 'G-06 Rotary Gatling',
+    description: 'Metralhadora rotativa de 6 canos: rajada de 5 feixes rápidos para pressão constante.',
     color: 0xfbbf24,
     projectileKind: 'bolt',
     burstCount: 5,
@@ -515,8 +515,8 @@ export const GUNS: Record<GunId, GunPart> = {
   },
   sniper: {
     id: 'sniper',
-    name: 'Sniper Gun',
-    description: 'Disparo único de altíssima velocidade com knockdown imediato e homing mínimo.',
+    name: 'Rail Sniper Cannon',
+    description: 'Canhão eletromagnético longo: feixe hipersônico único com knockdown imediato.',
     color: 0xf43f5e,
     projectileKind: 'bolt',
     burstCount: 1,
@@ -541,8 +541,8 @@ export const GUNS: Record<GunId, GunPart> = {
   },
   spread: {
     id: 'spread',
-    name: '3-Way Spread Gun',
-    description: 'Dispara 3 projéteis simultâneos em leque: letal a curta e média distância contra esquivas.',
+    name: 'Tri-Scatter Bazooka',
+    description: 'Lançador triplo em leque: dispara 3 feixes simultâneos letal a curta e média distância.',
     color: 0x34d399,
     projectileKind: 'bolt',
     burstCount: 2,
@@ -567,8 +567,8 @@ export const GUNS: Record<GunId, GunPart> = {
   },
   flame: {
     id: 'flame',
-    name: 'Dragon Flame Gun',
-    description: 'Rajada térmica curta em arco leve com dano massivo para punir invasões próximas.',
+    name: 'Thermite Plasma Gun',
+    description: 'Incinerador térmico de curto alcance: rajada incandescente em arco de altíssimo impacto.',
     color: 0xf97316,
     projectileKind: 'flame',
     burstCount: 4,
@@ -593,8 +593,8 @@ export const GUNS: Record<GunId, GunPart> = {
   },
   wave: {
     id: 'wave',
-    name: 'Wave Pulse Gun',
-    description: 'Projéteis de pulso largos com raio generoso, homing médio e forte controle de zona.',
+    name: 'Harmonic Beam Cannon',
+    description: 'Canhão de ondas de plasma largas com anéis de energia e forte controle de zona.',
     color: 0xc084fc,
     projectileKind: 'wave',
     burstCount: 2,

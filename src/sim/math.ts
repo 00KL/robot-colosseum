@@ -84,7 +84,8 @@ export function resolveRoboWorldCollision(
   pos: Vec3,
   vel: Vec3,
   prevY: number,
-  radius: number
+  radius: number,
+  obstacles: readonly ObstacleBox[] = ARENA.OBSTACLES
 ): { grounded: boolean; onObstacle: boolean; hitWall: boolean } {
   let grounded = false;
   let onObstacle = false;
@@ -124,7 +125,7 @@ export function resolveRoboWorldCollision(
   }
 
   // Obstacles (solid boxes that can be jumped onto or over)
-  for (const box of ARENA.OBSTACLES) {
+  for (const box of obstacles) {
     const halfW = box.width * 0.5;
     const halfD = box.depth * 0.5;
     const closestX = clamp(pos.x, box.x - halfW, box.x + halfW);
@@ -199,8 +200,13 @@ export function resolveRoboWorldCollision(
   return { grounded, onObstacle, hitWall };
 }
 
-export function pointNearObstacleXZ(x: number, z: number, margin: number): ObstacleBox | null {
-  for (const box of ARENA.OBSTACLES) {
+export function pointNearObstacleXZ(
+  x: number,
+  z: number,
+  margin: number,
+  obstacles: readonly ObstacleBox[] = ARENA.OBSTACLES
+): ObstacleBox | null {
+  for (const box of obstacles) {
     const halfW = box.width * 0.5 + margin;
     const halfD = box.depth * 0.5 + margin;
     if (Math.abs(x - box.x) <= halfW && Math.abs(z - box.z) <= halfD) {
@@ -210,13 +216,19 @@ export function pointNearObstacleXZ(x: number, z: number, margin: number): Obsta
   return null;
 }
 
-export function segmentBlockedByObstacleXZ(ax: number, az: number, bx: number, bz: number): boolean {
+export function segmentBlockedByObstacleXZ(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  obstacles: readonly ObstacleBox[] = ARENA.OBSTACLES
+): boolean {
   const steps = 8;
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const px = ax + (bx - ax) * t;
     const pz = az + (bz - az) * t;
-    if (pointNearObstacleXZ(px, pz, 0.1) !== null) {
+    if (pointNearObstacleXZ(px, pz, 0.1, obstacles) !== null) {
       return true;
     }
   }

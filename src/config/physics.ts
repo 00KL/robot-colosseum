@@ -1,3 +1,5 @@
+export type ArenaId = 'orbital' | 'urban' | 'holosseum';
+
 export interface ObstacleBox {
   id: string;
   x: number;
@@ -5,6 +7,22 @@ export interface ObstacleBox {
   width: number;
   height: number;
   depth: number;
+}
+
+export interface ArenaPreset {
+  id: ArenaId;
+  name: string;
+  description: string;
+  obstacles: readonly ObstacleBox[];
+  fogColor: number;
+  clearColor: number;
+  wallColor: number;
+  wallEdgeColor: number;
+  floorTint: number;
+  keyLightColor: number;
+  keyLightIntensity: number;
+  fillLightColor: number;
+  rimLightColor: number;
 }
 
 export const SIMULATION = {
@@ -16,6 +34,72 @@ export const SIMULATION = {
   EPSILON: 0.0001
 } as const;
 
+export const ARENA_PRESETS: Record<ArenaId, ArenaPreset> = {
+  orbital: {
+    id: 'orbital',
+    name: 'Orbital Hangar Deck',
+    description: 'Doca de lançamento de colônia espacial em simulação realista com 4 barricadas blindadas.',
+    obstacles: [
+      { id: 'orb-nw', x: -4.2, z: -4.0, width: 2.8, height: 1.55, depth: 2.2 },
+      { id: 'orb-ne', x: 4.2, z: -4.0, width: 2.8, height: 1.55, depth: 2.2 },
+      { id: 'orb-sw', x: -4.2, z: 4.0, width: 2.8, height: 1.55, depth: 2.2 },
+      { id: 'orb-se', x: 4.2, z: 4.0, width: 2.8, height: 1.55, depth: 2.2 }
+    ],
+    fogColor: 0x060b16,
+    clearColor: 0x050912,
+    wallColor: 0x38bdf8,
+    wallEdgeColor: 0x38bdf8,
+    floorTint: 0xe2e8f0,
+    keyLightColor: 0xfff4e6,
+    keyLightIntensity: 1.24,
+    fillLightColor: 0x38bdf8,
+    rimLightColor: 0xf59e0b
+  },
+  urban: {
+    id: 'urban',
+    name: 'Sector-07 Urban Sim',
+    description: 'Simulação hiper-realista de setor urbano com prédios táticos, bunker central e horizonte de arranha-céus.',
+    obstacles: [
+      { id: 'urb-c', x: 0.0, z: 0.0, width: 2.5, height: 1.65, depth: 2.5 },
+      { id: 'urb-nw', x: -5.4, z: -4.8, width: 2.6, height: 1.85, depth: 2.4 },
+      { id: 'urb-ne', x: 5.4, z: -4.8, width: 2.6, height: 1.85, depth: 2.4 },
+      { id: 'urb-sw', x: -5.4, z: 4.8, width: 2.6, height: 1.85, depth: 2.4 },
+      { id: 'urb-se', x: 5.4, z: 4.8, width: 2.6, height: 1.85, depth: 2.4 }
+    ],
+    fogColor: 0x09111f,
+    clearColor: 0x080f1c,
+    wallColor: 0x22d3ee,
+    wallEdgeColor: 0x22d3ee,
+    floorTint: 0xdbeafe,
+    keyLightColor: 0xffe8cc,
+    keyLightIntensity: 1.18,
+    fillLightColor: 0x60a5fa,
+    rimLightColor: 0x38bdf8
+  },
+  holosseum: {
+    id: 'holosseum',
+    name: 'Neo Holosseum Core',
+    description: 'Câmara virtual cibernética com piso tático modular, corredores abertos e anéis holográficos orbitais.',
+    obstacles: [
+      { id: 'hol-n', x: 0.0, z: -5.0, width: 4.2, height: 1.5, depth: 1.5 },
+      { id: 'hol-s', x: 0.0, z: 5.0, width: 4.2, height: 1.5, depth: 1.5 },
+      { id: 'hol-w', x: -4.6, z: 0.0, width: 1.6, height: 1.5, depth: 3.4 },
+      { id: 'hol-e', x: 4.6, z: 0.0, width: 1.6, height: 1.5, depth: 3.4 }
+    ],
+    fogColor: 0x060b16,
+    clearColor: 0x060b16,
+    wallColor: 0x6366f1,
+    wallEdgeColor: 0x38bdf8,
+    floorTint: 0xdbeafe,
+    keyLightColor: 0xf8fafc,
+    keyLightIntensity: 1.12,
+    fillLightColor: 0x38bdf8,
+    rimLightColor: 0x818cf8
+  }
+};
+
+export const DEFAULT_ARENA: ArenaId = 'orbital';
+
 export const ARENA = {
   HALF_WIDTH: 12,
   HALF_DEPTH: 12,
@@ -24,12 +108,7 @@ export const ARENA = {
   SPAWN_OFFSET_X: 7.5,
   SPAWN_OFFSET_Z: 0,
   GRID_DIVISIONS: 12,
-  OBSTACLES: [
-    { id: 'obs-nw', x: -4.2, z: -4.0, width: 2.8, height: 1.55, depth: 2.2 },
-    { id: 'obs-ne', x: 4.2, z: -4.0, width: 2.8, height: 1.55, depth: 2.2 },
-    { id: 'obs-sw', x: -4.2, z: 4.0, width: 2.8, height: 1.55, depth: 2.2 },
-    { id: 'obs-se', x: 4.2, z: 4.0, width: 2.8, height: 1.55, depth: 2.2 }
-  ] as readonly ObstacleBox[]
+  OBSTACLES: ARENA_PRESETS.orbital.obstacles
 } as const;
 
 export const PHYSICS = {
@@ -219,19 +298,29 @@ export const RENDER = {
   SHIELD_COLOR: 0x7dd3fc,
   SHIELD_OPACITY: 0.28,
   DASH_TRAIL_LIFE: 10,
-  GUN_TRAIL_LENGTH: 1.55,
-  GUN_TRAIL_OPACITY: 0.52,
-  BOMB_TRAIL_BEADS: 4,
-  BOMB_TRAIL_SPACING: 0.045,
-  BOMB_TRAIL_OPACITY: 0.44,
+  GUN_TRAIL_LENGTH: 2.15,
+  GUN_TRAIL_OPACITY: 0.62,
+  SNIPER_BEAM_SCALE_Z: 3.4,
+  BEAM_FLARE_SCALE: 1.05,
+  MUZZLE_FLARE_SCALE: 1.55,
+  SKYDOME_RADIUS: 76,
+  SKYDOME_ROTATE_SPEED: 0.012,
+  HOLO_DOME_GRID_OPACITY: 0.08,
+  ARMOR_BUMP_SCALE: 0.018,
+  WEAPON_BUMP_SCALE: 0.022,
+  BOMB_TRAIL_BEADS: 5,
+  BOMB_TRAIL_SPACING: 0.042,
+  BOMB_TRAIL_OPACITY: 0.52,
   DANGER_RING_PULSE_SPEED: 9.0,
   DANGER_RING_BASE_OPACITY: 0.42,
   DANGER_RING_PULSE_OPACITY: 0.24
 } as const;
 
 export const VFX = {
-  PARTICLE_POOL_SIZE: 192,
-  RING_POOL_SIZE: 24,
+  PARTICLE_POOL_SIZE: 220,
+  RING_POOL_SIZE: 28,
+  FLARE_POOL_SIZE: 20,
+  FLARE_DEFAULT_LIFE: 0.22,
   HIT_SPARK_COLOR: 0xfbbf24,
   HIT_FREEZE_COLOR: 0x22d3ee,
   REBIRTH_WAVE_COLOR: 0x7dd3fc,

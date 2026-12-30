@@ -2,14 +2,50 @@ import * as THREE from 'three';
 import { RENDER } from '../config/physics';
 
 export interface ArenaTextures {
-  floorMap: THREE.CanvasTexture;
+  holosseumFloorMap: THREE.CanvasTexture;
+  orbitalFloorMap: THREE.Texture;
+  urbanFloorMap: THREE.Texture;
+  colonySkyboxMap: THREE.Texture;
+  mechaArmorMap: THREE.Texture;
+  weaponMetalMap: THREE.Texture;
+  beamFlareMap: THREE.Texture;
   wallMap: THREE.CanvasTexture;
   obstacleMap: THREE.CanvasTexture;
 }
 
+function loadImageTexture(
+  loader: THREE.TextureLoader,
+  url: string,
+  repeat: boolean
+): THREE.Texture {
+  const tex = loader.load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  if (repeat) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+  }
+  return tex;
+}
+
 export function createArenaTextures(): ArenaTextures {
+  const loader = new THREE.TextureLoader();
+
+  const orbitalFloorMap = loadImageTexture(loader, '/textures/arena-orbital-floor.jpg', false);
+  const urbanFloorMap = loadImageTexture(loader, '/textures/arena-urban-floor.jpg', false);
+  const colonySkyboxMap = loadImageTexture(loader, '/textures/arena-colony-skybox.jpg', false);
+  const mechaArmorMap = loadImageTexture(loader, '/textures/mecha-armor-panel.jpg', true);
+  const weaponMetalMap = loadImageTexture(loader, '/textures/weapon-metal.jpg', true);
+  const beamFlareMap = loadImageTexture(loader, '/textures/beam-flare-sprite.jpg', false);
+
   return {
-    floorMap: createHolosseumFloorTexture(RENDER.FLOOR_TEX_SIZE),
+    holosseumFloorMap: createHolosseumFloorTexture(RENDER.FLOOR_TEX_SIZE),
+    orbitalFloorMap,
+    urbanFloorMap,
+    colonySkyboxMap,
+    mechaArmorMap,
+    weaponMetalMap,
+    beamFlareMap,
     wallMap: createEnergyWallTexture(RENDER.WALL_TEX_SIZE),
     obstacleMap: createObstacleTexture(RENDER.OBSTACLE_TEX_SIZE)
   };
@@ -25,7 +61,6 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     const cx = size * 0.5;
     const cy = size * 0.5;
 
-    // 1. Dark metallic radial gradient base
     const grad = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.72);
     grad.addColorStop(0, '#1e3250');
     grad.addColorStop(0.45, '#132036');
@@ -34,7 +69,6 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    // 2. Modular armor plates + subtle alternating shading
     const cells = 12;
     const step = size / cells;
     for (let gx = 0; gx < cells; gx++) {
@@ -45,12 +79,10 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
           ctx.fillStyle = 'rgba(148, 197, 255, 0.03)';
           ctx.fillRect(px + 2, py + 2, step - 4, step - 4);
         }
-        // Plate seam
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
         ctx.lineWidth = 1;
         ctx.strokeRect(px + 0.5, py + 0.5, step - 1, step - 1);
 
-        // Micro-rivets at plate corners
         ctx.fillStyle = 'rgba(148, 197, 255, 0.22)';
         const rOff = 5;
         ctx.fillRect(px + rOff, py + rOff, 2, 2);
@@ -60,8 +92,7 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
       }
     }
 
-    // 3. Tactical luminous cross axes & quadrant lines
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx, size * 0.07);
@@ -70,8 +101,7 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     ctx.lineTo(size * 0.93, cy);
     ctx.stroke();
 
-    // Diagonal tactical guide ticks
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(size * 0.14, size * 0.14);
@@ -80,11 +110,10 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     ctx.lineTo(size * 0.14, size * 0.86);
     ctx.stroke();
 
-    // 4. Concentric Holosseum central rings
     const rings = [
-      { r: size * 0.07, alpha: 0.48, width: 2.2 },
-      { r: size * 0.15, alpha: 0.34, width: 1.8 },
-      { r: size * 0.28, alpha: 0.2, width: 1.5 }
+      { r: size * 0.07, alpha: 0.52, width: 2.2 },
+      { r: size * 0.15, alpha: 0.36, width: 1.8 },
+      { r: size * 0.28, alpha: 0.22, width: 1.5 }
     ];
     for (const ring of rings) {
       ctx.strokeStyle = `rgba(56, 189, 248, ${ring.alpha})`;
@@ -94,7 +123,6 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // 5. Hazard / attention perimeter frame
     const band = Math.max(10, Math.floor(size * 0.032));
     ctx.save();
     ctx.fillStyle = 'rgba(12, 22, 40, 0.92)';
@@ -103,7 +131,6 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     ctx.fillRect(0, 0, band, size);
     ctx.fillRect(size - band, 0, band, size);
 
-    // Diagonal cyan/amber caution chevrons inside perimeter
     ctx.beginPath();
     ctx.rect(0, 0, size, band);
     ctx.rect(0, size - band, size, band);
@@ -122,7 +149,6 @@ function createHolosseumFloorTexture(size: number): THREE.CanvasTexture {
     }
     ctx.restore();
 
-    // Inner bright cyan perimeter border line
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(band + 1, band + 1, size - (band + 1) * 2, size - (band + 1) * 2);
@@ -144,24 +170,21 @@ function createEnergyWallTexture(size: number): THREE.CanvasTexture {
   if (ctx) {
     ctx.clearRect(0, 0, size, size);
 
-    // Vertical holographic energy gradient (stronger near base & crown)
     const vGrad = ctx.createLinearGradient(0, 0, 0, size);
     vGrad.addColorStop(0, 'rgba(56, 189, 248, 0.62)');
-    vGrad.addColorStop(0.12, 'rgba(56, 189, 248, 0.16)');
-    vGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)');
-    vGrad.addColorStop(0.88, 'rgba(56, 189, 248, 0.24)');
-    vGrad.addColorStop(1, 'rgba(125, 211, 252, 0.75)');
+    vGrad.addColorStop(0.12, 'rgba(56, 189, 248, 0.14)');
+    vGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.06)');
+    vGrad.addColorStop(0.88, 'rgba(56, 189, 248, 0.22)');
+    vGrad.addColorStop(1, 'rgba(125, 211, 252, 0.72)');
     ctx.fillStyle = vGrad;
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle horizontal scanlines
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.18)';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
     for (let y = 0; y < size; y += 6) {
       ctx.fillRect(0, y, size, 1.5);
     }
 
-    // Diagonal tactical energy mesh
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.2)';
     ctx.lineWidth = 1;
     const meshStep = 24;
     for (let x = -size; x < size * 2; x += meshStep) {
@@ -176,7 +199,6 @@ function createEnergyWallTexture(size: number): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // Top and bottom bright rim bars
     ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
     ctx.fillRect(0, 0, size, 4);
     ctx.fillRect(0, size - 5, size, 5);
@@ -198,7 +220,6 @@ function createObstacleTexture(size: number): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Brushed dark alloy base
     const grad = ctx.createLinearGradient(0, 0, 0, size);
     grad.addColorStop(0, '#3a4c68');
     grad.addColorStop(0.5, '#27354c');
@@ -206,7 +227,6 @@ function createObstacleTexture(size: number): THREE.CanvasTexture {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    // Beveled panel inset
     const pad = Math.floor(size * 0.08);
     ctx.strokeStyle = 'rgba(148, 197, 255, 0.28)';
     ctx.lineWidth = 3;
@@ -216,7 +236,6 @@ function createObstacleTexture(size: number): THREE.CanvasTexture {
     ctx.lineWidth = 2;
     ctx.strokeRect(pad + 4, pad + 4, size - (pad + 4) * 2, size - (pad + 4) * 2);
 
-    // Vertical panel seam
     ctx.strokeStyle = 'rgba(10, 16, 28, 0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -224,7 +243,6 @@ function createObstacleTexture(size: number): THREE.CanvasTexture {
     ctx.lineTo(size * 0.5, size - pad - 4);
     ctx.stroke();
 
-    // Glowing cyan depth-readability stripe
     const bandY = Math.floor(size * 0.24);
     const bandH = Math.max(8, Math.floor(size * 0.075));
     const glowGrad = ctx.createLinearGradient(0, bandY - 4, 0, bandY + bandH + 4);
@@ -236,7 +254,6 @@ function createObstacleTexture(size: number): THREE.CanvasTexture {
     ctx.fillStyle = glowGrad;
     ctx.fillRect(pad + 2, bandY - 4, size - (pad + 2) * 2, bandH + 8);
 
-    // Corner micro-bolts
     ctx.fillStyle = 'rgba(186, 230, 253, 0.4)';
     const boltOff = pad + 10;
     for (const bx of [boltOff, size - boltOff - 4]) {

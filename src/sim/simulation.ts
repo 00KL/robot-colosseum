@@ -1,4 +1,16 @@
-import { ARENA, CAMERA, COMBAT, PHYSICS, RENDER, SIMULATION, VFX } from '../config/physics';
+import {
+  ARENA,
+  ARENA_PRESETS,
+  CAMERA,
+  COMBAT,
+  DEFAULT_ARENA,
+  PHYSICS,
+  RENDER,
+  SIMULATION,
+  VFX,
+  type ArenaId,
+  type ObstacleBox
+} from '../config/physics';
 import {
   BODIES,
   BOMBS,
@@ -41,18 +53,24 @@ export class ArenaSimulation {
   public tickCount = 0;
   public remainingTicks = SIMULATION.MATCH_DURATION_SECONDS * SIMULATION.FIXED_HZ;
   public winner: MatchWinner = null;
+  public arenaId: ArenaId = DEFAULT_ARENA;
+  public obstacles: readonly ObstacleBox[] = ARENA_PRESETS[DEFAULT_ARENA].obstacles;
   public events: SimFrameEvents = { cameraShake: 0, muzzleFlashOwner: [], vfx: [] };
 
   private nextEntityId = 1;
 
-  constructor(p1Loadout: Loadout, p2Loadout: Loadout) {
+  constructor(p1Loadout: Loadout, p2Loadout: Loadout, arenaId: ArenaId = DEFAULT_ARENA) {
+    this.arenaId = arenaId;
+    this.obstacles = ARENA_PRESETS[arenaId].obstacles;
     this.robos = [
       this.createRobo(0, p1Loadout, -ARENA.SPAWN_OFFSET_X, ARENA.SPAWN_OFFSET_Z, Math.PI * 0.5),
       this.createRobo(1, p2Loadout, ARENA.SPAWN_OFFSET_X, ARENA.SPAWN_OFFSET_Z, -Math.PI * 0.5)
     ];
   }
 
-  public reset(p1Loadout: Loadout, p2Loadout: Loadout): void {
+  public reset(p1Loadout: Loadout, p2Loadout: Loadout, arenaId: ArenaId = this.arenaId): void {
+    this.arenaId = arenaId;
+    this.obstacles = ARENA_PRESETS[arenaId].obstacles;
     this.robos = [
       this.createRobo(0, p1Loadout, -ARENA.SPAWN_OFFSET_X, ARENA.SPAWN_OFFSET_Z, Math.PI * 0.5),
       this.createRobo(1, p2Loadout, ARENA.SPAWN_OFFSET_X, ARENA.SPAWN_OFFSET_Z, -Math.PI * 0.5)
@@ -200,7 +218,8 @@ export class ArenaSimulation {
         robo.pos,
         robo.vel,
         prevY,
-        PHYSICS.ROBO_RADIUS * body.hitboxScale
+        PHYSICS.ROBO_RADIUS * body.hitboxScale,
+        this.obstacles
       );
       robo.grounded = col.grounded;
       robo.onObstacle = col.onObstacle;
@@ -450,7 +469,8 @@ export class ArenaSimulation {
       robo.pos,
       robo.vel,
       prevY,
-      PHYSICS.ROBO_RADIUS * body.hitboxScale
+      PHYSICS.ROBO_RADIUS * body.hitboxScale,
+      this.obstacles
     );
     robo.grounded = col.grounded;
     robo.onObstacle = col.onObstacle;
@@ -515,7 +535,8 @@ export class ArenaSimulation {
       robo.pos,
       robo.vel,
       prevY,
-      PHYSICS.ROBO_RADIUS * body.hitboxScale
+      PHYSICS.ROBO_RADIUS * body.hitboxScale,
+      this.obstacles
     );
     robo.grounded = col.grounded;
     robo.onObstacle = col.onObstacle;
@@ -883,7 +904,7 @@ export class ArenaSimulation {
         continue;
       }
       let hitObs = false;
-      for (const box of ARENA.OBSTACLES) {
+      for (const box of this.obstacles) {
         if (sphereIntersectsBox(g.pos, g.radius, box)) {
           hitObs = true;
           break;
@@ -993,7 +1014,7 @@ export class ArenaSimulation {
       const hitFloor = b.pos.y <= ARENA.FLOOR_Y + b.radius;
       const hitWall = isOutsideArenaWalls(b.pos, b.radius);
       let hitObs = false;
-      for (const box of ARENA.OBSTACLES) {
+      for (const box of this.obstacles) {
         if (sphereIntersectsBox(b.pos, b.radius, box)) {
           hitObs = true;
           break;
@@ -1099,7 +1120,7 @@ export class ArenaSimulation {
           p.pos.z += p.vel.z * dt;
           p.yaw = Math.atan2(p.vel.x, p.vel.z);
 
-          for (const box of ARENA.OBSTACLES) {
+          for (const box of this.obstacles) {
             if (sphereIntersectsBox(p.pos, p.podRadius, box)) {
               p.pos.y = Math.min(ARENA.WALL_HEIGHT - 0.5, p.pos.y + 0.14);
             }
@@ -1123,7 +1144,7 @@ export class ArenaSimulation {
           p.pos.z += p.vel.z * dt;
           p.yaw = Math.atan2(p.vel.x, p.vel.z);
 
-          for (const box of ARENA.OBSTACLES) {
+          for (const box of this.obstacles) {
             if (sphereIntersectsBox(p.pos, p.podRadius, box)) {
               const pushX = p.pos.x - box.x;
               const pushZ = p.pos.z - box.z;
@@ -1155,7 +1176,7 @@ export class ArenaSimulation {
             p.pos.y = ARENA.FLOOR_Y + p.podRadius;
             p.vel.y = p.bounceVelocityY;
           }
-          for (const box of ARENA.OBSTACLES) {
+          for (const box of this.obstacles) {
             if (sphereIntersectsBox(p.pos, p.podRadius, box)) {
               p.vel.y = Math.max(p.vel.y, p.bounceVelocityY * 0.85);
             }

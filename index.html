@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CUSTOM ARENA // 60Hz Mecha Combat Prototype</title>
+    <title>CUSTOM ARENA // G-FRAME PROTOCOL v0.3.0</title>
   </head>
   <body>
     <div id="app">
@@ -70,7 +70,7 @@
       <div id="setup-overlay" class="garage-overlay">
         <div class="garage-stage-hud">
           <div class="garage-brand">
-            <div class="kicker">GXCE01-INSPIRED 60Hz HOLOSSEUM GARAGE</div>
+            <div class="kicker">G-FRAME PROTOCOL // v0.3.0 &bull; REAL-SIM HOLOSSEUM</div>
             <h1>CUSTOM ARENA</h1>
             <div class="garage-unit-badge">
               <span id="garage-unit-name">SHINING FIGHTER</span>
@@ -130,7 +130,12 @@
             </section>
 
             <section class="garage-section">
-              <div class="section-title">Oponente (CPU) &amp; Controle</div>
+              <div class="section-title">Arena Virtual, Oponente (CPU) &amp; Controle</div>
+              <div class="field-group">
+                <label for="sel-arena">Setor de Simulação (3 Arenas)</label>
+                <select id="sel-arena"></select>
+                <div id="desc-arena" class="field-desc"></div>
+              </div>
               <div class="field-group">
                 <label for="sel-cpu">Preset da IA (6 Arquétipos)</label>
                 <select id="sel-cpu"></select>
