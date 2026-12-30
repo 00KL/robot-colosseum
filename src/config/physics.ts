@@ -460,7 +460,7 @@ export const GARAGE = {
   UNDER_LIGHT_COLOR: 0x22d3ee,
   UNDER_LIGHT_INTENSITY: 1.6,
   UNDER_LIGHT_DISTANCE: 6.0,
-  STORAGE_KEY: 'custom-robo-arena:v2:garage',
+  STORAGE_KEY: 'robot-colosseum:v1:garage',
   STAT_MAX: {
     HP: 1250,
     SPEED: 13.0,

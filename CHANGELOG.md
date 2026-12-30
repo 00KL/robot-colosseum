@@ -17,6 +17,7 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
   - `LS-05 Sky Breaker` (`body-lightning.glb`, inspirado em *Lightning Sky / Breaker*): interceptor supersônico com asas a jato, 4 verniers, salto duplo + 2 Air Dashes.
   - `BB-08 Solar Fang` (`body-beast.glb`, inspirado em *Burning Beast / Chickenheart*): predador terrestre carmesim/laranja com orelhas de fera e maior velocidade no solo (`11.2 u/s`).
   - `FB-02 Seal Titan` (`body-bighead.glb`, inspirado em *Funky Big Head / Seal Head*): capacete arredondado icônico superdimensionado, 1140 HP, resistência alta a knockback e salto duplo elástico.
+- Renomeação oficial para **Robot Colosseum** (`robot-colosseum`), ajuste de caminhos relativos de assets (`base: './'`) e workflow automático de publicação no **GitHub Pages** (`.github/workflows/deploy-pages.yml`).
 
 ## [0.3.0] - 2026-12-30 — "G-FRAME PROTOCOL"
 

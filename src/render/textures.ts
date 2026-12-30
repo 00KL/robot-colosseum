@@ -189,10 +189,10 @@ export function createStudioEnvironmentMap(renderer: THREE.WebGLRenderer): THREE
 export function createArenaTextures(): ArenaTextures {
   const loader = new THREE.TextureLoader();
 
-  const orbital = loadImageWithNormal(loader, '/textures/arena-orbital-floor.jpg', false, 2.2);
-  const urban = loadImageWithNormal(loader, '/textures/arena-urban-floor.jpg', false, 2.0);
-  const armor = loadImageWithNormal(loader, '/textures/mecha-armor-panel.jpg', true, 2.8);
-  const weapon = loadImageWithNormal(loader, '/textures/weapon-metal.jpg', true, 3.0);
+  const orbital = loadImageWithNormal(loader, 'textures/arena-orbital-floor.jpg', false, 2.2);
+  const urban = loadImageWithNormal(loader, 'textures/arena-urban-floor.jpg', false, 2.0);
+  const armor = loadImageWithNormal(loader, 'textures/mecha-armor-panel.jpg', true, 2.8);
+  const weapon = loadImageWithNormal(loader, 'textures/weapon-metal.jpg', true, 3.0);
 
   return {
     holosseumFloorMap: createHolosseumFloorTexture(RENDER.FLOOR_TEX_SIZE),
@@ -200,13 +200,13 @@ export function createArenaTextures(): ArenaTextures {
     orbitalFloorNormalMap: orbital.normalMap,
     urbanFloorMap: urban.map,
     urbanFloorNormalMap: urban.normalMap,
-    colonySkyboxMap: loadImageTexture(loader, '/textures/arena-colony-skybox.jpg'),
+    colonySkyboxMap: loadImageTexture(loader, 'textures/arena-colony-skybox.jpg'),
     mechaArmorMap: armor.map,
     mechaArmorNormalMap: armor.normalMap,
     weaponMetalMap: weapon.map,
     weaponMetalNormalMap: weapon.normalMap,
-    beamFlareMap: loadImageTexture(loader, '/textures/beam-flare-sprite.jpg'),
-    lightningArcMap: loadImageTexture(loader, '/textures/lightning-arc-sprite.jpg'),
+    beamFlareMap: loadImageTexture(loader, 'textures/beam-flare-sprite.jpg'),
+    lightningArcMap: loadImageTexture(loader, 'textures/lightning-arc-sprite.jpg'),
     wallMap: createEnergyWallTexture(RENDER.WALL_TEX_SIZE),
     obstacleMap: createObstacleTexture(RENDER.OBSTACLE_TEX_SIZE)
   };

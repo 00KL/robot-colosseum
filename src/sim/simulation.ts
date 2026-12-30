@@ -317,7 +317,7 @@ export class ArenaSimulation {
       robo.airDashesUsed < body.maxAirDashes
     ) {
       if (robo.grounded) {
-        // Small hop into Air Dash like Custom Robo ground-dash cancel
+        // Small hop into Air Dash ground-dash cancel
         robo.pos.y += PHYSICS.GROUND_AIR_DASH_MIN_Y;
         robo.vel.y = PHYSICS.GROUND_DASH_POP_Y;
         robo.grounded = false;

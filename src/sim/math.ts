@@ -23,7 +23,7 @@ export function normalize3D(v: Vec3): Vec3 {
 
 /**
  * Rotates unit vector `current` toward unit vector `target` by at most `maxAngleRad`.
- * Used for GXCE01-style angular-rate-limited homing on Guns and Pods.
+ * Used for angular-rate-limited homing on Guns and Pods.
  */
 export function rotateToward3D(current: Vec3, target: Vec3, maxAngleRad: number): Vec3 {
   const cur = normalize3D(current);

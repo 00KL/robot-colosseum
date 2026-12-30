@@ -43,34 +43,34 @@ export interface PaintScheme {
 }
 
 export const BODY_MODEL_FILES: Record<BodyId, string> = {
-  shining: '/models/body-shining.glb',
-  raider: '/models/body-raider.glb',
-  vanisher: '/models/body-vanisher.glb',
-  grappler: '/models/body-grappler.glb',
-  beauty: '/models/body-beauty.glb',
-  flyer: '/models/body-flyer.glb',
-  rahu: '/models/body-rahu.glb',
-  lightning: '/models/body-lightning.glb',
-  beast: '/models/body-beast.glb',
-  bighead: '/models/body-bighead.glb'
+  shining: 'models/body-shining.glb',
+  raider: 'models/body-raider.glb',
+  vanisher: 'models/body-vanisher.glb',
+  grappler: 'models/body-grappler.glb',
+  beauty: 'models/body-beauty.glb',
+  flyer: 'models/body-flyer.glb',
+  rahu: 'models/body-rahu.glb',
+  lightning: 'models/body-lightning.glb',
+  beast: 'models/body-beast.glb',
+  bighead: 'models/body-bighead.glb'
 };
 
 export const GUN_MODEL_FILES: Record<GunId, string> = {
-  basic: '/models/gun-basic.glb',
-  gatling: '/models/gun-gatling.glb',
-  sniper: '/models/gun-sniper.glb',
-  spread: '/models/gun-spread.glb',
-  flame: '/models/gun-flame.glb',
-  wave: '/models/gun-wave.glb'
+  basic: 'models/gun-basic.glb',
+  gatling: 'models/gun-gatling.glb',
+  sniper: 'models/gun-sniper.glb',
+  spread: 'models/gun-spread.glb',
+  flame: 'models/gun-flame.glb',
+  wave: 'models/gun-wave.glb'
 };
 
 export const LEGS_MODEL_FILES: Record<LegsId, string> = {
-  standard: '/models/legs-standard.glb',
-  highjump: '/models/legs-highjump.glb',
-  formula: '/models/legs-formula.glb',
-  feather: '/models/legs-feather.glb',
-  stabilizer: '/models/legs-stabilizer.glb',
-  booster: '/models/legs-booster.glb'
+  standard: 'models/legs-standard.glb',
+  highjump: 'models/legs-highjump.glb',
+  formula: 'models/legs-formula.glb',
+  feather: 'models/legs-feather.glb',
+  stabilizer: 'models/legs-stabilizer.glb',
+  booster: 'models/legs-booster.glb'
 };
 
 export const PAINT_SCHEMES: Record<PaintSchemeId, PaintScheme> = {
@@ -484,8 +484,8 @@ export const BODIES: Record<BodyId, BodyPart> = {
   },
   rahu: {
     id: 'rahu',
-    name: 'RH-III Bio-Rahu',
-    description: 'Classe Boss Ilegal (inspirado em Rahu I/III): carapaça biomecânica com chifres duplos, 1080 HP, salto duplo e air dash devastador.',
+    name: 'RH-III Bio-Reaper',
+    description: 'Unidade Biomecânica de Elite: carapaça branco-osso com chifres duplos, 1080 HP, salto duplo e air dash devastador.',
     modelFile: BODY_MODEL_FILES.rahu,
     primaryColor: 0xe2e8f0,
     accentColor: 0xef4444,
@@ -514,7 +514,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
   lightning: {
     id: 'lightning',
     name: 'LS-05 Sky Breaker',
-    description: 'Classe Lightning Sky (inspirado em Breaker): interceptor supersônico com salto duplo + 2 Air Dashes de alta velocidade.',
+    description: 'Interceptor Supersônico: asas a jato com 4 propulsores, salto duplo + 2 Air Dashes de alta velocidade.',
     modelFile: BODY_MODEL_FILES.lightning,
     primaryColor: 0x2563eb,
     accentColor: 0xfacc15,
@@ -543,7 +543,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
   beast: {
     id: 'beast',
     name: 'BB-08 Solar Fang',
-    description: 'Classe Burning Beast (inspirado em Chickenheart/Leo): predador terrestre ultrarrápido com aceleração explosiva e dash curto.',
+    description: 'Predador Terrestre Veloz: armadura agressiva de alta aceleração, corrida ultrarrápida e dash curto.',
     modelFile: BODY_MODEL_FILES.beast,
     primaryColor: 0xea580c,
     accentColor: 0xfacc15,
@@ -572,7 +572,7 @@ export const BODIES: Record<BodyId, BodyPart> = {
   bighead: {
     id: 'bighead',
     name: 'FB-02 Seal Titan',
-    description: 'Classe Funky Big Head (inspirado em Seal Head/Seal Kid): capacete arredondado clássico, 1140 HP, resistência alta e salto duplo elástico.',
+    description: 'Tanque Saltador Clássico: capacete arredondado superdimensionado, 1140 HP, resistência alta e salto duplo elástico.',
     modelFile: BODY_MODEL_FILES.bighead,
     primaryColor: 0x38bdf8,
     accentColor: 0xfbbf24,
@@ -1359,8 +1359,8 @@ export const CPU_PRESETS: Record<CpuPresetId, CpuPreset> = {
   },
   boss_rahu: {
     id: 'boss_rahu',
-    name: 'Bio-Rahu Omega (Boss Ilegal)',
-    description: 'RH-III Bio-Rahu + Harmonic Beam + Shockwave Bomb + Twin Pod + Booster Legs.',
+    name: 'Bio-Reaper Omega (Boss)',
+    description: 'RH-III Bio-Reaper + Harmonic Beam + Shockwave Bomb + Twin Pod + Booster Legs.',
     loadout: {
       body: 'rahu',
       gun: 'wave',

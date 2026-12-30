@@ -270,5 +270,5 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((err) => {
-  console.error('Failed to bootstrap Custom Arena:', err);
+  console.error('Failed to bootstrap Robot Colosseum:', err);
 });

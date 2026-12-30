@@ -66,8 +66,8 @@ export class AssetLoader {
           await this.loadModelWithFallback(url, () => this.createFallbackLegs())
         ] as const)
       ),
-      this.loadModelWithFallback('/models/arena-block.glb', () => this.createFallbackBlock()),
-      this.loadModelWithFallback('/models/arena-building.glb', () => this.createFallbackBlock())
+      this.loadModelWithFallback('models/arena-block.glb', () => this.createFallbackBlock()),
+      this.loadModelWithFallback('models/arena-building.glb', () => this.createFallbackBlock())
     ]);
 
     return {
