@@ -11,6 +11,10 @@ import type {
 } from './types';
 
 export function inferAiPresetForLoadout(loadout: Loadout): CpuPresetId {
+  if (loadout.body === 'rahu') return 'boss_rahu';
+  if (loadout.body === 'lightning') return 'sky_breaker';
+  if (loadout.body === 'beast') return 'burning_fang';
+  if (loadout.body === 'bighead') return 'seal_brawler';
   if (loadout.body === 'grappler') return 'juggernaut';
   if (loadout.body === 'beauty') return 'valkyrie';
   if (loadout.body === 'flyer') return 'trickster';

@@ -1,10 +1,30 @@
-export type BodyId = 'shining' | 'raider' | 'vanisher' | 'grappler' | 'beauty' | 'flyer';
+export type BodyId =
+  | 'shining'
+  | 'raider'
+  | 'vanisher'
+  | 'grappler'
+  | 'beauty'
+  | 'flyer'
+  | 'rahu'
+  | 'lightning'
+  | 'beast'
+  | 'bighead';
 export type GunId = 'basic' | 'gatling' | 'sniper' | 'spread' | 'flame' | 'wave';
 export type BombId = 'standard' | 'gemini' | 'freeze' | 'shockwave' | 'tomahawk' | 'geotrap';
 export type PodId = 'seeker' | 'spider' | 'satellite' | 'dolphin' | 'wall' | 'twin';
 export type LegsId = 'standard' | 'highjump' | 'formula' | 'feather' | 'stabilizer' | 'booster';
 export type PaintSchemeId = 'factory' | 'cobalt' | 'crimson' | 'emerald' | 'solar';
-export type CpuPresetId = 'balanced' | 'rusher' | 'sniper' | 'juggernaut' | 'valkyrie' | 'trickster';
+export type CpuPresetId =
+  | 'balanced'
+  | 'rusher'
+  | 'sniper'
+  | 'juggernaut'
+  | 'valkyrie'
+  | 'trickster'
+  | 'boss_rahu'
+  | 'sky_breaker'
+  | 'burning_fang'
+  | 'seal_brawler';
 
 export interface PaintScheme {
   id: PaintSchemeId;
@@ -28,7 +48,11 @@ export const BODY_MODEL_FILES: Record<BodyId, string> = {
   vanisher: '/models/body-vanisher.glb',
   grappler: '/models/body-grappler.glb',
   beauty: '/models/body-beauty.glb',
-  flyer: '/models/body-flyer.glb'
+  flyer: '/models/body-flyer.glb',
+  rahu: '/models/body-rahu.glb',
+  lightning: '/models/body-lightning.glb',
+  beast: '/models/body-beast.glb',
+  bighead: '/models/body-bighead.glb'
 };
 
 export const GUN_MODEL_FILES: Record<GunId, string> = {
@@ -457,6 +481,122 @@ export const BODIES: Record<BodyId, BodyPart> = {
     dashTurnRateRadPerTick: 0.11,
     dashStealthAlpha: 1.0,
     hitboxScale: 0.96
+  },
+  rahu: {
+    id: 'rahu',
+    name: 'RH-III Bio-Rahu',
+    description: 'Classe Boss Ilegal (inspirado em Rahu I/III): carapaça biomecânica com chifres duplos, 1080 HP, salto duplo e air dash devastador.',
+    modelFile: BODY_MODEL_FILES.rahu,
+    primaryColor: 0xe2e8f0,
+    accentColor: 0xef4444,
+    maxHp: 1080,
+    downThreshold: 138,
+    knockbackResist: 0.85,
+    moveSpeed: 9.9,
+    groundAccel: 64,
+    groundFriction: 46,
+    airAccel: 36,
+    airFriction: 7.5,
+    jumpVelocity: 12.6,
+    airJumpVelocity: 11.2,
+    fallGravityMult: 0.92,
+    maxAirJumps: 1,
+    maxAirDashes: 1,
+    dashSpeed: 22.6,
+    dashStartupFrames: 3,
+    dashActiveFrames: 13,
+    dashRecoveryFrames: 7,
+    dashCooldownFrames: 14,
+    dashTurnRateRadPerTick: 0.05,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 1.04
+  },
+  lightning: {
+    id: 'lightning',
+    name: 'LS-05 Sky Breaker',
+    description: 'Classe Lightning Sky (inspirado em Breaker): interceptor supersônico com salto duplo + 2 Air Dashes de alta velocidade.',
+    modelFile: BODY_MODEL_FILES.lightning,
+    primaryColor: 0x2563eb,
+    accentColor: 0xfacc15,
+    maxHp: 930,
+    downThreshold: 106,
+    knockbackResist: 1.04,
+    moveSpeed: 9.6,
+    groundAccel: 60,
+    groundFriction: 45,
+    airAccel: 44,
+    airFriction: 6.2,
+    jumpVelocity: 12.9,
+    airJumpVelocity: 11.5,
+    fallGravityMult: 0.76,
+    maxAirJumps: 1,
+    maxAirDashes: 2,
+    dashSpeed: 23.4,
+    dashStartupFrames: 2,
+    dashActiveFrames: 12,
+    dashRecoveryFrames: 6,
+    dashCooldownFrames: 11,
+    dashTurnRateRadPerTick: 0.06,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 0.94
+  },
+  beast: {
+    id: 'beast',
+    name: 'BB-08 Solar Fang',
+    description: 'Classe Burning Beast (inspirado em Chickenheart/Leo): predador terrestre ultrarrápido com aceleração explosiva e dash curto.',
+    modelFile: BODY_MODEL_FILES.beast,
+    primaryColor: 0xea580c,
+    accentColor: 0xfacc15,
+    maxHp: 980,
+    downThreshold: 118,
+    knockbackResist: 0.92,
+    moveSpeed: 11.2,
+    groundAccel: 78,
+    groundFriction: 58,
+    airAccel: 32,
+    airFriction: 8.5,
+    jumpVelocity: 12.0,
+    airJumpVelocity: 10.6,
+    fallGravityMult: 1.02,
+    maxAirJumps: 0,
+    maxAirDashes: 1,
+    dashSpeed: 21.8,
+    dashStartupFrames: 2,
+    dashActiveFrames: 9,
+    dashRecoveryFrames: 5,
+    dashCooldownFrames: 10,
+    dashTurnRateRadPerTick: 0.03,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 1.0
+  },
+  bighead: {
+    id: 'bighead',
+    name: 'FB-02 Seal Titan',
+    description: 'Classe Funky Big Head (inspirado em Seal Head/Seal Kid): capacete arredondado clássico, 1140 HP, resistência alta e salto duplo elástico.',
+    modelFile: BODY_MODEL_FILES.bighead,
+    primaryColor: 0x38bdf8,
+    accentColor: 0xfbbf24,
+    maxHp: 1140,
+    downThreshold: 150,
+    knockbackResist: 0.74,
+    moveSpeed: 8.7,
+    groundAccel: 58,
+    groundFriction: 48,
+    airAccel: 30,
+    airFriction: 8,
+    jumpVelocity: 13.0,
+    airJumpVelocity: 11.6,
+    fallGravityMult: 0.96,
+    maxAirJumps: 1,
+    maxAirDashes: 1,
+    dashSpeed: 18.6,
+    dashStartupFrames: 3,
+    dashActiveFrames: 10,
+    dashRecoveryFrames: 7,
+    dashCooldownFrames: 15,
+    dashTurnRateRadPerTick: 0.02,
+    dashStealthAlpha: 1.0,
+    hitboxScale: 1.08
   }
 };
 
@@ -1216,6 +1356,74 @@ export const CPU_PRESETS: Record<CpuPresetId, CpuPreset> = {
     preferredRangeMax: 10.5,
     aggression: 0.76,
     evadeSkill: 0.8
+  },
+  boss_rahu: {
+    id: 'boss_rahu',
+    name: 'Bio-Rahu Omega (Boss Ilegal)',
+    description: 'RH-III Bio-Rahu + Harmonic Beam + Shockwave Bomb + Twin Pod + Booster Legs.',
+    loadout: {
+      body: 'rahu',
+      gun: 'wave',
+      bomb: 'shockwave',
+      pod: 'twin',
+      legs: 'booster',
+      paint: 'factory'
+    },
+    preferredRangeMin: 4.5,
+    preferredRangeMax: 10.8,
+    aggression: 0.88,
+    evadeSkill: 0.82
+  },
+  sky_breaker: {
+    id: 'sky_breaker',
+    name: 'Sky Breaker Ace (Interceptor)',
+    description: 'LS-05 Sky Breaker + Rail Sniper + Tomahawk Bomb + Satellite Pod + Feather Legs.',
+    loadout: {
+      body: 'lightning',
+      gun: 'sniper',
+      bomb: 'tomahawk',
+      pod: 'satellite',
+      legs: 'feather',
+      paint: 'factory'
+    },
+    preferredRangeMin: 7.5,
+    preferredRangeMax: 13.8,
+    aggression: 0.72,
+    evadeSkill: 0.86
+  },
+  burning_fang: {
+    id: 'burning_fang',
+    name: 'Solar Fang Alpha (Besta Veloz)',
+    description: 'BB-08 Solar Fang + Thermite Plasma + Gemini Bomb + Dolphin Pod + Formula Legs.',
+    loadout: {
+      body: 'beast',
+      gun: 'flame',
+      bomb: 'gemini',
+      pod: 'dolphin',
+      legs: 'formula',
+      paint: 'factory'
+    },
+    preferredRangeMin: 2.8,
+    preferredRangeMax: 6.8,
+    aggression: 0.9,
+    evadeSkill: 0.74
+  },
+  seal_brawler: {
+    id: 'seal_brawler',
+    name: 'Seal Titan Classic (Big Head)',
+    description: 'FB-02 Seal Titan + Tri-Scatter + Geo Trap + Wall Pod + High Jump Legs.',
+    loadout: {
+      body: 'bighead',
+      gun: 'spread',
+      bomb: 'geotrap',
+      pod: 'wall',
+      legs: 'highjump',
+      paint: 'factory'
+    },
+    preferredRangeMin: 4.2,
+    preferredRangeMax: 9.2,
+    aggression: 0.74,
+    evadeSkill: 0.68
   }
 };
 

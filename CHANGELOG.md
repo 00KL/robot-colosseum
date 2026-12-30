@@ -12,6 +12,11 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **PBR Real com Normal Maps Sobel + Reflexos Metálicos IBL (`PMREMGenerator`):** novas texturas Nano Banana (`mecha-armor-panel.jpg`, `arena-orbital-floor.jpg`, `lightning-arc-sprite.jpg`), geração automática de *Normal Maps* tangentes em `src/render/textures.ts` e mapa de reflexão de estúdio aplicado à arena e à Garagem 3D.
 - **Tiros Elétricos Animados:** projéteis de Gun com 2 arcos elétricos 3D crepitantes em tempo real, sprite aditivo de raios giratório, anéis de choque rotativos, *muzzle flash* duplo com raios + anel de disparo e faíscas contínuas em voo no *pool* de partículas.
 - Documento [ROADMAP.md](ROADMAP.md) registrando a ideia futura do **Narrador Holográfico** em sprite 2D posicionado em canto seguro do HUD.
+- **4 Novos Robôs Inspirados no Catálogo Custom Robo (`customrobo.fandom.com/wiki/Category:Robos`)** (expandindo para **10 Bodies** e **10 Presets de CPU**):
+  - `RH-III Bio-Rahu` (`body-rahu.glb`, inspirado em *Rahu I/III*): carapaça biomecânica branco-osso com cabos carmesim, chifres duplos curvados para trás, 1080 HP, salto duplo e air dash agressivo.
+  - `LS-05 Sky Breaker` (`body-lightning.glb`, inspirado em *Lightning Sky / Breaker*): interceptor supersônico com asas a jato, 4 verniers, salto duplo + 2 Air Dashes.
+  - `BB-08 Solar Fang` (`body-beast.glb`, inspirado em *Burning Beast / Chickenheart*): predador terrestre carmesim/laranja com orelhas de fera e maior velocidade no solo (`11.2 u/s`).
+  - `FB-02 Seal Titan` (`body-bighead.glb`, inspirado em *Funky Big Head / Seal Head*): capacete arredondado icônico superdimensionado, 1140 HP, resistência alta a knockback e salto duplo elástico.
 
 ## [0.3.0] - 2026-12-30 — "G-FRAME PROTOCOL"
 

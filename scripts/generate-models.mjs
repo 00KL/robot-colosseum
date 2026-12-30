@@ -1188,6 +1188,239 @@ const flyerGlb = buildMobileFrameBody({
   legMountScale: [0.96, 1.0, 1.0]
 });
 
+// 7. RH-III Bio-Rahu (Inspired by Rahu I/II/III: bone-white biomechanical carapace, crimson/cobalt conduits, swept twin demon horns)
+const rahuGlb = buildMobileFrameBody({
+  palette: {
+    primary: [0.88, 0.89, 0.92, 1],
+    secondary: [0.18, 0.14, 0.22, 1],
+    frame: [0.22, 0.16, 0.24, 1],
+    visor: [1.0, 0.12, 0.22, 1],
+    visorEmissive: [1.0, 0.08, 0.18],
+    accent: [0.88, 0.16, 0.24, 1]
+  },
+  twinEyes: false,
+  pelvisY: 0.62,
+  pelvisSize: [0.54, 0.17, 0.36],
+  waistOffsetY: 0.09,
+  torsoSize: [0.7, 0.58, 0.44],
+  torsoTopScaleX: 1.24,
+  torsoTopScaleZ: 1.02,
+  coreSize: [0.18, 0.22, 0.1],
+  extraTorso: [
+    // Biomechanical rib-cage armor + exposed crimson/cobalt organic power conduits
+    cylPart('bio_cable_l', 0.036, 0.036, 0.46, [-0.24, 0.26, 0.22], MAT.ACCENT, { rot: [0.15, 0, -0.22], seg: 10 }),
+    cylPart('bio_cable_r', 0.036, 0.036, 0.46, [0.24, 0.26, 0.22], MAT.ACCENT, { rot: [0.15, 0, 0.22], seg: 10 }),
+    boxPart('rib_crest_l', [0.14, 0.22, 0.22], [-0.34, 0.56, 0.06], MAT.PRIMARY, { rot: [0.2, 0, 0.34] }),
+    boxPart('rib_crest_r', [0.14, 0.22, 0.22], [0.34, 0.56, 0.06], MAT.PRIMARY, { rot: [0.2, 0, -0.34] })
+  ],
+  headSize: [0.34, 0.31, 0.4],
+  headMat: MAT.PRIMARY,
+  headFeatures: [
+    // Iconic Rahu twin long curved horns sweeping back from the cranium
+    boxPart('rahu_horn_l1', [0.07, 0.36, 0.16], [-0.14, 0.42, -0.14], MAT.PRIMARY, { rot: [-0.72, -0.18, 0.24], topScaleX: 0.65 }),
+    boxPart('rahu_horn_l2', [0.05, 0.3, 0.1], [-0.22, 0.54, -0.36], MAT.ACCENT, { rot: [-1.05, -0.24, 0.28], topScaleX: 0.45 }),
+    boxPart('rahu_horn_r1', [0.07, 0.36, 0.16], [0.14, 0.42, -0.14], MAT.PRIMARY, { rot: [-0.72, 0.18, -0.24], topScaleX: 0.65 }),
+    boxPart('rahu_horn_r2', [0.05, 0.3, 0.1], [0.22, 0.54, -0.36], MAT.ACCENT, { rot: [-1.05, 0.24, -0.28], topScaleX: 0.45 }),
+    boxPart('rahu_brow_spike', [0.07, 0.14, 0.2], [0, 0.32, 0.18], MAT.SECONDARY, { rot: [0.35, 0, 0] })
+  ],
+  shoulderX: 0.52,
+  shoulderY: 0.49,
+  shoulderSize: [0.38, 0.26, 0.38],
+  shoulderMat: MAT.PRIMARY,
+  shoulderTilt: 0.34,
+  upperArmSize: [0.18, 0.24, 0.18],
+  forearmSize: [0.2, 0.28, 0.21],
+  backpackSize: [0.46, 0.42, 0.24],
+  quadThrusters: true,
+  thrusterSpread: 0.15,
+  wingRotL: [-0.24, -0.32, 0.28],
+  wingRotR: [-0.24, 0.32, -0.28],
+  wingPartsL: [
+    boxPart('rahu_wing_l1', [0.88, 0.13, 0.14], [-0.44, 0.16, -0.05], MAT.PRIMARY, { topScaleX: 0.52, rot: [0, 0, 0.3] }),
+    boxPart('rahu_wing_l2', [0.74, 0.09, 0.1], [-0.42, -0.06, -0.08], MAT.ACCENT, { topScaleX: 0.45, rot: [0, 0, -0.14] }),
+    boxPart('rahu_spine_l', [0.1, 0.52, 0.14], [-0.18, 0.34, -0.1], MAT.SECONDARY, { rot: [-0.35, 0, 0.24] })
+  ],
+  wingPartsR: [
+    boxPart('rahu_wing_r1', [0.88, 0.13, 0.14], [0.44, 0.16, -0.05], MAT.PRIMARY, { topScaleX: 0.52, rot: [0, 0, -0.3] }),
+    boxPart('rahu_wing_r2', [0.74, 0.09, 0.1], [0.42, -0.06, -0.08], MAT.ACCENT, { topScaleX: 0.45, rot: [0, 0, 0.14] }),
+    boxPart('rahu_spine_r', [0.1, 0.52, 0.14], [0.18, 0.34, -0.1], MAT.SECONDARY, { rot: [-0.35, 0, -0.24] })
+  ],
+  hipX: 0.21,
+  thighLen: 0.23,
+  thighWidth: 0.22,
+  thighDepth: 0.25,
+  legMountScale: [1.02, 1.04, 1.02]
+});
+
+// 8. LS-05 Sky Breaker (Inspired by Lightning Sky / Breaker: cobalt-silver-gold supersonic interceptor with jet wings & quad afterburners)
+const lightningGlb = buildMobileFrameBody({
+  palette: {
+    primary: [0.12, 0.38, 0.94, 1],
+    secondary: [0.88, 0.93, 0.98, 1],
+    frame: [0.16, 0.2, 0.28, 1],
+    visor: [0.22, 0.98, 1.0, 1],
+    visorEmissive: [0.16, 0.9, 1.0],
+    accent: [1.0, 0.84, 0.14, 1]
+  },
+  twinEyes: false,
+  pelvisY: 0.61,
+  pelvisSize: [0.46, 0.15, 0.3],
+  waistOffsetY: 0.08,
+  torsoSize: [0.58, 0.52, 0.38],
+  torsoTopScaleX: 1.2,
+  torsoTopScaleZ: 0.92,
+  coreSize: [0.18, 0.14, 0.08],
+  headSize: [0.31, 0.27, 0.42],
+  headMat: MAT.PRIMARY,
+  headFeatures: [
+    // Supersonic jet-fighter helmet air intakes & swept lightning crest
+    boxPart('sky_crest_main', [0.06, 0.22, 0.44], [0, 0.38, -0.02], MAT.ACCENT, { rot: [-0.22, 0, 0] }),
+    boxPart('sky_fin_l', [0.28, 0.05, 0.1], [-0.18, 0.3, -0.04], MAT.SECONDARY, { rot: [-0.18, -0.25, 0.36] }),
+    boxPart('sky_fin_r', [0.28, 0.05, 0.1], [0.18, 0.3, -0.04], MAT.SECONDARY, { rot: [-0.18, 0.25, -0.36] })
+  ],
+  shoulderX: 0.44,
+  shoulderY: 0.45,
+  shoulderSize: [0.3, 0.2, 0.38],
+  shoulderMat: MAT.SECONDARY,
+  shoulderTilt: 0.24,
+  upperArmSize: [0.15, 0.22, 0.16],
+  forearmSize: [0.17, 0.26, 0.18],
+  backpackSize: [0.44, 0.36, 0.26],
+  quadThrusters: true,
+  thrusterSpread: 0.16,
+  wingOffsetY: 0.12,
+  wingRotL: [-0.12, -0.36, 0.18],
+  wingRotR: [-0.12, 0.36, -0.18],
+  wingPartsL: [
+    boxPart('jet_wing_l_main', [0.96, 0.07, 0.32], [-0.48, 0.06, -0.06], MAT.PRIMARY, { topScaleX: 0.56 }),
+    boxPart('jet_wing_l_stripe', [0.76, 0.08, 0.1], [-0.46, 0.06, 0.06], MAT.ACCENT),
+    cylPart('jet_nacelle_l', 0.075, 0.095, 0.44, [-0.28, -0.04, -0.1], MAT.FRAME, { rot: [Math.PI * 0.5, 0, 0], seg: 12 }),
+    boxPart('jet_tip_l', [0.06, 0.28, 0.22], [-0.88, 0.16, -0.1], MAT.SECONDARY, { rot: [-0.2, 0, 0.16] })
+  ],
+  wingPartsR: [
+    boxPart('jet_wing_r_main', [0.96, 0.07, 0.32], [0.48, 0.06, -0.06], MAT.PRIMARY, { topScaleX: 0.56 }),
+    boxPart('jet_wing_r_stripe', [0.76, 0.08, 0.1], [0.46, 0.06, 0.06], MAT.ACCENT),
+    cylPart('jet_nacelle_r', 0.075, 0.095, 0.44, [0.28, -0.04, -0.1], MAT.FRAME, { rot: [Math.PI * 0.5, 0, 0], seg: 12 }),
+    boxPart('jet_tip_r', [0.06, 0.28, 0.22], [0.88, 0.16, -0.1], MAT.SECONDARY, { rot: [-0.2, 0, -0.16] })
+  ],
+  hipX: 0.19,
+  thighLen: 0.23,
+  thighWidth: 0.19,
+  thighDepth: 0.23,
+  legMountScale: [0.94, 1.0, 0.96]
+});
+
+// 9. BB-08 Solar Fang (Inspired by Burning Beast / Chickenheart / Wolf: feral crimson-orange predator helmet, beast ears, mane pauldrons)
+const beastGlb = buildMobileFrameBody({
+  palette: {
+    primary: [0.9, 0.22, 0.12, 1],
+    secondary: [0.98, 0.58, 0.14, 1],
+    frame: [0.2, 0.16, 0.18, 1],
+    visor: [1.0, 0.9, 0.2, 1],
+    visorEmissive: [1.0, 0.78, 0.12],
+    accent: [1.0, 0.84, 0.22, 1]
+  },
+  twinEyes: true,
+  pelvisY: 0.58,
+  pelvisSize: [0.52, 0.16, 0.34],
+  waistOffsetY: 0.08,
+  torsoSize: [0.66, 0.5, 0.44],
+  torsoTopScaleX: 1.22,
+  torsoTopScaleZ: 1.08,
+  coreSize: [0.18, 0.14, 0.08],
+  extraTorso: [
+    boxPart('mane_collar_l', [0.16, 0.2, 0.26], [-0.26, 0.52, 0.08], MAT.ACCENT, { rot: [0.25, -0.2, 0.35] }),
+    boxPart('mane_collar_r', [0.16, 0.2, 0.26], [0.26, 0.52, 0.08], MAT.ACCENT, { rot: [0.25, 0.2, -0.35] })
+  ],
+  headSize: [0.34, 0.29, 0.38],
+  headMat: MAT.PRIMARY,
+  headFeatures: [
+    // Feral Burning Beast swept wolf/lion ears + fang snout visor guard
+    boxPart('beast_ear_l', [0.09, 0.34, 0.14], [-0.15, 0.42, -0.02], MAT.SECONDARY, { rot: [-0.36, -0.14, 0.32], topScaleX: 0.35 }),
+    boxPart('beast_ear_r', [0.09, 0.34, 0.14], [0.15, 0.42, -0.02], MAT.SECONDARY, { rot: [-0.36, 0.14, -0.32], topScaleX: 0.35 }),
+    boxPart('beast_snout', [0.22, 0.11, 0.16], [0, 0.14, 0.2], MAT.ACCENT, { topScaleX: 0.72 }),
+    boxPart('beast_mane_top', [0.1, 0.18, 0.32], [0, 0.39, -0.06], MAT.ACCENT, { rot: [-0.28, 0, 0] })
+  ],
+  shoulderX: 0.48,
+  shoulderY: 0.44,
+  shoulderSize: [0.36, 0.26, 0.36],
+  shoulderMat: MAT.SECONDARY,
+  shoulderTilt: 0.32,
+  upperArmSize: [0.19, 0.22, 0.19],
+  forearmSize: [0.22, 0.27, 0.22],
+  backpackSize: [0.46, 0.34, 0.24],
+  thrusterSpread: 0.15,
+  wingRotL: [-0.28, -0.28, 0.24],
+  wingRotR: [-0.28, 0.28, -0.24],
+  wingPartsL: [
+    boxPart('claw_fin_l1', [0.46, 0.12, 0.16], [-0.24, 0.1, -0.05], MAT.SECONDARY, { topScaleX: 0.55, rot: [0, 0, 0.28] }),
+    boxPart('claw_fin_l2', [0.36, 0.1, 0.12], [-0.22, -0.08, -0.06], MAT.ACCENT, { topScaleX: 0.5, rot: [0, 0, -0.2] })
+  ],
+  wingPartsR: [
+    boxPart('claw_fin_r1', [0.46, 0.12, 0.16], [0.24, 0.1, -0.05], MAT.SECONDARY, { topScaleX: 0.55, rot: [0, 0, -0.28] }),
+    boxPart('claw_fin_r2', [0.36, 0.1, 0.12], [0.22, -0.08, -0.06], MAT.ACCENT, { topScaleX: 0.5, rot: [0, 0, 0.2] })
+  ],
+  hipX: 0.21,
+  thighLen: 0.21,
+  thighWidth: 0.23,
+  thighDepth: 0.26,
+  legMountScale: [1.04, 0.98, 1.04]
+});
+
+// 10. FB-02 Seal Titan (Inspired by Funky Big Head / Seal Head / Seal Kid: iconic oversized rounded sea-blue & pearl helmet, stout armor)
+const bigheadGlb = buildMobileFrameBody({
+  palette: {
+    primary: [0.18, 0.62, 0.92, 1],
+    secondary: [0.95, 0.97, 1.0, 1],
+    frame: [0.22, 0.26, 0.34, 1],
+    visor: [0.22, 0.98, 0.88, 1],
+    visorEmissive: [0.15, 0.88, 0.8],
+    accent: [1.0, 0.72, 0.2, 1]
+  },
+  twinEyes: false,
+  pelvisY: 0.56,
+  pelvisSize: [0.6, 0.18, 0.4],
+  waistOffsetY: 0.08,
+  torsoSize: [0.74, 0.46, 0.5],
+  torsoTopScaleX: 1.04,
+  torsoTopScaleZ: 1.04,
+  coreSize: [0.22, 0.16, 0.09],
+  headSize: [0.54, 0.44, 0.52],
+  headMat: MAT.PRIMARY,
+  headFeatures: [
+    // Signature Funky Big Head / Seal Head oversized rounded dome & flipper-ear pods
+    domePart('seal_crown_dome', 0.31, 0.24, 0.3, [0, 0.34, -0.01], MAT.PRIMARY, { segU: 16, segV: 8 }),
+    boxPart('seal_snout_pad', [0.3, 0.14, 0.16], [0, 0.16, 0.26], MAT.SECONDARY, { topScaleX: 0.85 }),
+    cylPart('seal_nose', 0.055, 0.055, 0.06, [0, 0.2, 0.34], MAT.FRAME, { rot: [Math.PI * 0.5, 0, 0], seg: 10 }),
+    boxPart('seal_ear_fin_l', [0.14, 0.22, 0.14], [-0.32, 0.24, 0], MAT.ACCENT, { rot: [0, 0, 0.55] }),
+    boxPart('seal_ear_fin_r', [0.14, 0.22, 0.14], [0.32, 0.24, 0], MAT.ACCENT, { rot: [0, 0, -0.55] })
+  ],
+  shoulderX: 0.54,
+  shoulderY: 0.38,
+  shoulderSize: [0.34, 0.3, 0.36],
+  shoulderMat: MAT.SECONDARY,
+  shoulderTilt: 0.12,
+  upperArmSize: [0.22, 0.22, 0.22],
+  forearmSize: [0.24, 0.26, 0.24],
+  backpackSize: [0.52, 0.38, 0.28],
+  thrusterSpread: 0.17,
+  wingRotL: [0.15, -0.2, 0.18],
+  wingRotR: [0.15, 0.2, -0.18],
+  wingPartsL: [
+    cylPart('bubble_pod_l', 0.11, 0.13, 0.28, [-0.16, 0.04, -0.06], MAT.ACCENT, { rot: [0.3, 0, 0.2], seg: 12 }),
+    boxPart('flipper_l', [0.3, 0.12, 0.14], [-0.32, 0.02, -0.06], MAT.PRIMARY, { topScaleX: 0.7 })
+  ],
+  wingPartsR: [
+    cylPart('bubble_pod_r', 0.11, 0.13, 0.28, [0.16, 0.04, -0.06], MAT.ACCENT, { rot: [0.3, 0, -0.2], seg: 12 }),
+    boxPart('flipper_r', [0.3, 0.12, 0.14], [0.32, 0.02, -0.06], MAT.PRIMARY, { topScaleX: 0.7 })
+  ],
+  hipX: 0.24,
+  thighLen: 0.2,
+  thighWidth: 0.26,
+  thighDepth: 0.28,
+  legMountScale: [1.08, 0.96, 1.08]
+});
+
 // ============================================================================
 // 6 HIGH-POLY REALISTIC MILITARY-MECHA GUNS
 // ============================================================================
@@ -1394,6 +1627,10 @@ const files = [
   ['body-grappler.glb', grapplerGlb],
   ['body-beauty.glb', beautyGlb],
   ['body-flyer.glb', flyerGlb],
+  ['body-rahu.glb', rahuGlb],
+  ['body-lightning.glb', lightningGlb],
+  ['body-beast.glb', beastGlb],
+  ['body-bighead.glb', bigheadGlb],
   ['gun-basic.glb', gunBasicGlb],
   ['gun-gatling.glb', gunGatlingGlb],
   ['gun-sniper.glb', gunSniperGlb],
