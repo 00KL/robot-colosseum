@@ -6,6 +6,7 @@ import {
   DEFAULT_P1_LOADOUT,
   GUNS,
   LEGS,
+  PAINT_SCHEMES,
   PODS,
   type BodyId,
   type BombId,
@@ -13,10 +14,12 @@ import {
   type GunId,
   type LegsId,
   type Loadout,
+  type PaintSchemeId,
   type PodId
 } from '../config/parts';
-import { SIMULATION } from '../config/physics';
+import { GARAGE, INPUT, SIMULATION } from '../config/physics';
 import type { InputMeta } from '../input/inputManager';
+import { clamp } from '../sim/math';
 import type { ArenaSimulation } from '../sim/simulation';
 import type { LifeState, RoboState } from '../sim/types';
 
@@ -26,13 +29,31 @@ export interface HudCallbacks {
   onRematch: () => void;
   onBackToSetup: () => void;
   onDeadzoneChange: (value: number) => void;
-  onPreviewLoadoutChange: (p1: Loadout, cpu: CpuPresetId) => void;
+  onPreviewLoadoutChange: (p1: Loadout, cpu: CpuPresetId, triggerSwapPulse: boolean) => void;
+}
+
+interface ComputedStats {
+  hp: number;
+  speed: number;
+  jump: number;
+  dash: number;
+  downRes: number;
+  firepower: number;
+}
+
+interface SavedGarageData {
+  loadout?: Partial<Loadout>;
+  cpu?: string;
+  deadzone?: number;
 }
 
 export class HudController {
   private hudEl = this.mustGet('hud');
   private setupEl = this.mustGet('setup-overlay');
   private resultEl = this.mustGet('result-overlay');
+
+  private garageUnitName = this.mustGet('garage-unit-name');
+  private garagePaintName = this.mustGet('garage-paint-name');
 
   private selBody = this.mustGet<HTMLSelectElement>('sel-body');
   private selGun = this.mustGet<HTMLSelectElement>('sel-gun');
@@ -41,11 +62,13 @@ export class HudController {
   private selLegs = this.mustGet<HTMLSelectElement>('sel-legs');
   private selCpu = this.mustGet<HTMLSelectElement>('sel-cpu');
 
+  private paintSwatchesEl = this.mustGet('paint-swatches');
   private descBody = this.mustGet('desc-body');
   private descGun = this.mustGet('desc-gun');
   private descBomb = this.mustGet('desc-bomb');
   private descPod = this.mustGet('desc-pod');
   private descLegs = this.mustGet('desc-legs');
+  private descPaint = this.mustGet('desc-paint');
   private descCpu = this.mustGet('desc-cpu');
   private statsSummary = this.mustGet('stats-summary');
 
@@ -54,6 +77,7 @@ export class HudController {
   private gamepadBadge = this.mustGet('gamepad-status');
   private hudInputStatus = this.mustGet('hud-input-status');
 
+  private btnRandomize = this.mustGet<HTMLButtonElement>('btn-randomize');
   private btnStart = this.mustGet<HTMLButtonElement>('btn-start');
   private btnResume = this.mustGet<HTMLButtonElement>('btn-resume');
   private btnRematch = this.mustGet<HTMLButtonElement>('btn-rematch');
@@ -87,44 +111,62 @@ export class HudController {
     dash: this.mustGet('p2-cd-dash')
   };
 
-  constructor(private readonly callbacks: HudCallbacks) {
-    this.populateSelect(this.selBody, Object.values(BODIES), DEFAULT_P1_LOADOUT.body);
-    this.populateSelect(this.selGun, Object.values(GUNS), DEFAULT_P1_LOADOUT.gun);
-    this.populateSelect(this.selBomb, Object.values(BOMBS), DEFAULT_P1_LOADOUT.bomb);
-    this.populateSelect(this.selPod, Object.values(PODS), DEFAULT_P1_LOADOUT.pod);
-    this.populateSelect(this.selLegs, Object.values(LEGS), DEFAULT_P1_LOADOUT.legs);
-    this.populateSelect(this.selCpu, Object.values(CPU_PRESETS), DEFAULT_CPU_PRESET);
+  private selectedPaint: PaintSchemeId = DEFAULT_P1_LOADOUT.paint ?? 'factory';
+  private prevStats: ComputedStats | null = null;
 
-    const onSelectChange = () => {
-      this.refreshSetupDescriptions();
-      this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu());
+  constructor(private readonly callbacks: HudCallbacks) {
+    const restored = this.loadSavedGarage();
+    this.selectedPaint = restored.loadout.paint ?? 'factory';
+
+    this.populateSelect(this.selBody, Object.values(BODIES), restored.loadout.body);
+    this.populateSelect(this.selGun, Object.values(GUNS), restored.loadout.gun);
+    this.populateSelect(this.selBomb, Object.values(BOMBS), restored.loadout.bomb);
+    this.populateSelect(this.selPod, Object.values(PODS), restored.loadout.pod);
+    this.populateSelect(this.selLegs, Object.values(LEGS), restored.loadout.legs);
+    this.populateSelect(this.selCpu, Object.values(CPU_PRESETS), restored.cpu);
+
+    this.rangeDeadzone.value = restored.deadzone.toFixed(3);
+    this.valDeadzone.textContent = restored.deadzone.toFixed(3).replace(/0$/, '');
+
+    this.buildPaintSwatches();
+
+    const onPartChange = () => {
+      this.refreshSetupDescriptions(true);
+      this.saveGarageState();
+      this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), true);
     };
 
-    for (const sel of [
-      this.selBody,
-      this.selGun,
-      this.selBomb,
-      this.selPod,
-      this.selLegs,
-      this.selCpu
-    ]) {
-      sel.addEventListener('change', onSelectChange);
+    for (const sel of [this.selBody, this.selGun, this.selBomb, this.selPod, this.selLegs]) {
+      sel.addEventListener('change', onPartChange);
     }
+
+    this.selCpu.addEventListener('change', () => {
+      this.refreshSetupDescriptions(false);
+      this.saveGarageState();
+      this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), false);
+    });
 
     this.rangeDeadzone.addEventListener('input', () => {
       const dz = parseFloat(this.rangeDeadzone.value);
       this.valDeadzone.textContent = dz.toFixed(3).replace(/0$/, '');
+      this.saveGarageState();
       this.callbacks.onDeadzoneChange(dz);
     });
 
+    this.btnRandomize.addEventListener('click', () => {
+      this.randomizeLoadout();
+    });
+
     this.btnStart.addEventListener('click', () => {
+      this.saveGarageState();
       this.callbacks.onStartBattle(this.getSelectedLoadout(), this.getSelectedCpu());
     });
     this.btnResume.addEventListener('click', () => this.callbacks.onResumeBattle());
     this.btnRematch.addEventListener('click', () => this.callbacks.onRematch());
     this.btnBackSetup.addEventListener('click', () => this.callbacks.onBackToSetup());
 
-    this.refreshSetupDescriptions();
+    this.refreshSetupDescriptions(false);
+    this.callbacks.onDeadzoneChange(restored.deadzone);
   }
 
   public getSelectedLoadout(): Loadout {
@@ -133,7 +175,8 @@ export class HudController {
       gun: this.selGun.value as GunId,
       bomb: this.selBomb.value as BombId,
       pod: this.selPod.value as PodId,
-      legs: this.selLegs.value as LegsId
+      legs: this.selLegs.value as LegsId,
+      paint: this.selectedPaint
     };
   }
 
@@ -141,14 +184,16 @@ export class HudController {
     return this.selCpu.value as CpuPresetId;
   }
 
+  public getSelectedDeadzone(): number {
+    return clamp(parseFloat(this.rangeDeadzone.value), INPUT.MIN_DEADZONE, INPUT.MAX_DEADZONE);
+  }
+
   public showSetup(canResume: boolean): void {
     this.setupEl.classList.remove('hidden');
     this.resultEl.classList.add('hidden');
-    this.hudEl.classList.toggle('hidden', !canResume);
+    this.hudEl.classList.add('hidden');
     this.btnResume.classList.toggle('hidden', !canResume);
-    this.btnStart.textContent = canResume
-      ? 'REINICIAR COM NOVO LOADOUT'
-      : 'INICIAR BATALHA (BASIC ARENA)';
+    this.btnStart.textContent = canResume ? 'REINICIAR BATALHA' : 'INICIAR BATALHA';
   }
 
   public showBattle(): void {
@@ -174,8 +219,8 @@ export class HudController {
   public updateInputMeta(meta: InputMeta): void {
     if (meta.gamepadConnected) {
       const shortName =
-        meta.gamepadName.length > 28 ? `${meta.gamepadName.slice(0, 28)}…` : meta.gamepadName;
-      this.gamepadBadge.textContent = `Xbox/Gamepad: ${shortName}`;
+        meta.gamepadName.length > 22 ? `${meta.gamepadName.slice(0, 22)}…` : meta.gamepadName;
+      this.gamepadBadge.textContent = `Xbox: ${shortName}`;
       this.gamepadBadge.classList.add('connected');
       this.hudInputStatus.textContent = meta.usingGamepad
         ? `Gamepad ativo (DZ ${meta.deadzone.toFixed(2)})`
@@ -209,6 +254,236 @@ export class HudController {
       this.p2DownBar,
       this.p2Cd
     );
+  }
+
+  private buildPaintSwatches(): void {
+    this.paintSwatchesEl.innerHTML = '';
+    for (const scheme of Object.values(PAINT_SCHEMES)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `paint-swatch-btn${scheme.id === this.selectedPaint ? ' active' : ''}`;
+      btn.dataset.paint = scheme.id;
+      btn.title = scheme.name;
+      btn.innerHTML = `
+        <span class="swatch-dot" style="background: linear-gradient(135deg, ${scheme.swatchPrimary} 55%, ${scheme.swatchAccent} 55%);"></span>
+        <span>${scheme.id.toUpperCase()}</span>
+      `;
+      btn.addEventListener('click', () => {
+        this.selectedPaint = scheme.id;
+        this.updatePaintSwatchSelection();
+        this.refreshSetupDescriptions(false);
+        this.saveGarageState();
+        this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), true);
+      });
+      this.paintSwatchesEl.appendChild(btn);
+    }
+  }
+
+  private updatePaintSwatchSelection(): void {
+    const buttons = this.paintSwatchesEl.querySelectorAll<HTMLButtonElement>('.paint-swatch-btn');
+    for (const btn of buttons) {
+      btn.classList.toggle('active', btn.dataset.paint === this.selectedPaint);
+    }
+  }
+
+  private randomizeLoadout(): void {
+    const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    this.selBody.value = pick(Object.keys(BODIES) as BodyId[]);
+    this.selGun.value = pick(Object.keys(GUNS) as GunId[]);
+    this.selBomb.value = pick(Object.keys(BOMBS) as BombId[]);
+    this.selPod.value = pick(Object.keys(PODS) as PodId[]);
+    this.selLegs.value = pick(Object.keys(LEGS) as LegsId[]);
+    this.selectedPaint = pick(Object.keys(PAINT_SCHEMES) as PaintSchemeId[]);
+    this.updatePaintSwatchSelection();
+    this.refreshSetupDescriptions(true);
+    this.saveGarageState();
+    this.callbacks.onPreviewLoadoutChange(this.getSelectedLoadout(), this.getSelectedCpu(), true);
+  }
+
+  private computeStats(loadout: Loadout): ComputedStats {
+    const body = BODIES[loadout.body];
+    const legs = LEGS[loadout.legs];
+    const gun = GUNS[loadout.gun];
+    const bomb = BOMBS[loadout.bomb];
+    const pod = PODS[loadout.pod];
+
+    const hp = body.maxHp;
+    const speed = body.moveSpeed * legs.speedMult;
+    const jump =
+      body.jumpVelocity * legs.jumpMult +
+      body.maxAirJumps * 1.4 +
+      (1 - body.fallGravityMult * legs.fallGravityMult) * 2.5;
+    const dash =
+      body.dashSpeed * legs.dashSpeedMult +
+      (body.maxAirDashes - 1) * 3.2 +
+      (legs.dashDurationMult - 1) * 4.0 +
+      body.dashTurnRateRadPerTick * 18;
+    const downRes = body.downThreshold / Math.max(0.4, body.knockbackResist * legs.knockbackResistMult);
+    const gunBurst = gun.damage * gun.burstCount * gun.pelletsPerShot;
+    const bombPotency = bomb.damage * bomb.count;
+    const podPotency = pod.damage * pod.spawnCount;
+    const firepower = gunBurst * 0.55 + bombPotency * 0.9 + podPotency * 0.75;
+
+    return { hp, speed, jump, dash, downRes, firepower };
+  }
+
+  private refreshSetupDescriptions(highlightDiff: boolean): void {
+    const loadout = this.getSelectedLoadout();
+    const cpu = CPU_PRESETS[this.getSelectedCpu()];
+    const body = BODIES[loadout.body];
+    const gun = GUNS[loadout.gun];
+    const bomb = BOMBS[loadout.bomb];
+    const pod = PODS[loadout.pod];
+    const legs = LEGS[loadout.legs];
+    const paint = PAINT_SCHEMES[this.selectedPaint];
+
+    this.garageUnitName.textContent = body.name.toUpperCase();
+    this.garagePaintName.textContent = paint.name;
+
+    this.descBody.textContent = body.description;
+    this.descGun.textContent = gun.description;
+    this.descBomb.textContent = bomb.description;
+    this.descPod.textContent = pod.description;
+    this.descLegs.textContent = legs.description;
+    this.descPaint.textContent = paint.description;
+    this.descCpu.textContent = cpu.description;
+
+    const cur = this.computeStats(loadout);
+    const prev = highlightDiff ? this.prevStats : null;
+
+    const rows: Array<{
+      label: string;
+      value: number;
+      prevValue: number | null;
+      max: number;
+      display: string;
+    }> = [
+      {
+        label: 'HP Máximo',
+        value: cur.hp,
+        prevValue: prev ? prev.hp : null,
+        max: GARAGE.STAT_MAX.HP,
+        display: `${Math.round(cur.hp)}`
+      },
+      {
+        label: 'Velocidade',
+        value: cur.speed,
+        prevValue: prev ? prev.speed : null,
+        max: GARAGE.STAT_MAX.SPEED,
+        display: `${(body.moveSpeed * legs.speedMult).toFixed(1)} u/s`
+      },
+      {
+        label: 'Salto & Ar',
+        value: cur.jump,
+        prevValue: prev ? prev.jump : null,
+        max: GARAGE.STAT_MAX.JUMP,
+        display: `${(body.jumpVelocity * legs.jumpMult).toFixed(1)} u/s${body.maxAirJumps > 0 ? ' +2x' : ''}`
+      },
+      {
+        label: 'Air Dash',
+        value: cur.dash,
+        prevValue: prev ? prev.dash : null,
+        max: GARAGE.STAT_MAX.DASH,
+        display: `${(body.dashSpeed * legs.dashSpeedMult).toFixed(1)} u/s${body.maxAirDashes > 1 ? ` (${body.maxAirDashes}x)` : ''}`
+      },
+      {
+        label: 'Down Resistance',
+        value: cur.downRes,
+        prevValue: prev ? prev.downRes : null,
+        max: GARAGE.STAT_MAX.DOWN_RES,
+        display: `${body.downThreshold} (${Math.round((1 - body.knockbackResist * legs.knockbackResistMult) * 100)}% KB)`
+      },
+      {
+        label: 'Poder de Fogo',
+        value: cur.firepower,
+        prevValue: prev ? prev.firepower : null,
+        max: GARAGE.STAT_MAX.FIREPOWER,
+        display: `${Math.round(cur.firepower)} pts`
+      }
+    ];
+
+    this.statsSummary.innerHTML = rows
+      .map((row) => {
+        const pct = clamp((row.value / row.max) * 100, 5, 100);
+        let deltaHtml = '';
+        let fillClass = 'stat-fill';
+        if (row.prevValue !== null) {
+          const diffPct = Math.round(((row.value - row.prevValue) / Math.max(row.prevValue, 1)) * 100);
+          if (diffPct >= 1) {
+            deltaHtml = `<span class="stat-delta up">+${diffPct}%</span>`;
+            fillClass = 'stat-fill changed-up';
+          } else if (diffPct <= -1) {
+            deltaHtml = `<span class="stat-delta down">${diffPct}%</span>`;
+            fillClass = 'stat-fill changed-down';
+          }
+        }
+        return `
+          <div class="stat-bar-row">
+            <div class="stat-bar-head">
+              <span class="stat-bar-label">${row.label}</span>
+              <span class="stat-bar-val">${deltaHtml}<strong>${row.display}</strong></span>
+            </div>
+            <div class="stat-track">
+              <div class="${fillClass}" style="width: ${pct.toFixed(1)}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    this.prevStats = cur;
+  }
+
+  private saveGarageState(): void {
+    try {
+      const payload: SavedGarageData = {
+        loadout: this.getSelectedLoadout(),
+        cpu: this.getSelectedCpu(),
+        deadzone: this.getSelectedDeadzone()
+      };
+      window.localStorage.setItem(GARAGE.STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or private mode restrictions
+    }
+  }
+
+  private loadSavedGarage(): { loadout: Loadout; cpu: CpuPresetId; deadzone: number } {
+    const fallback = {
+      loadout: { ...DEFAULT_P1_LOADOUT },
+      cpu: DEFAULT_CPU_PRESET,
+      deadzone: INPUT.DEFAULT_DEADZONE as number
+    };
+    try {
+      const raw = window.localStorage.getItem(GARAGE.STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw) as SavedGarageData;
+      const l = parsed.loadout ?? {};
+      const body = l.body && l.body in BODIES ? (l.body as BodyId) : fallback.loadout.body;
+      const gun = l.gun && l.gun in GUNS ? (l.gun as GunId) : fallback.loadout.gun;
+      const bomb = l.bomb && l.bomb in BOMBS ? (l.bomb as BombId) : fallback.loadout.bomb;
+      const pod = l.pod && l.pod in PODS ? (l.pod as PodId) : fallback.loadout.pod;
+      const legs = l.legs && l.legs in LEGS ? (l.legs as LegsId) : fallback.loadout.legs;
+      const paint =
+        l.paint && l.paint in PAINT_SCHEMES
+          ? (l.paint as PaintSchemeId)
+          : (fallback.loadout.paint ?? 'factory');
+      const cpu =
+        parsed.cpu && parsed.cpu in CPU_PRESETS
+          ? (parsed.cpu as CpuPresetId)
+          : fallback.cpu;
+      const deadzone =
+        typeof parsed.deadzone === 'number' && Number.isFinite(parsed.deadzone)
+          ? clamp(parsed.deadzone, INPUT.MIN_DEADZONE, INPUT.MAX_DEADZONE)
+          : fallback.deadzone;
+
+      return {
+        loadout: { body, gun, bomb, pod, legs, paint },
+        cpu,
+        deadzone
+      };
+    } catch {
+      return fallback;
+    }
   }
 
   private updateFighterHud(
@@ -248,39 +523,6 @@ export class HudController {
   private applyStateBadge(el: HTMLElement, state: LifeState): void {
     el.textContent = state.toUpperCase();
     el.className = `state-badge state-${state}`;
-  }
-
-  private refreshSetupDescriptions(): void {
-    const loadout = this.getSelectedLoadout();
-    const cpu = CPU_PRESETS[this.getSelectedCpu()];
-    const body = BODIES[loadout.body];
-    const gun = GUNS[loadout.gun];
-    const bomb = BOMBS[loadout.bomb];
-    const pod = PODS[loadout.pod];
-    const legs = LEGS[loadout.legs];
-
-    this.descBody.textContent = body.description;
-    this.descGun.textContent = gun.description;
-    this.descBomb.textContent = bomb.description;
-    this.descPod.textContent = pod.description;
-    this.descLegs.textContent = legs.description;
-    this.descCpu.textContent = cpu.description;
-
-    const effSpeed = (body.moveSpeed * legs.speedMult).toFixed(1);
-    const effJump = (body.jumpVelocity * legs.jumpMult).toFixed(1);
-    const effDash = (body.dashSpeed * legs.dashSpeedMult).toFixed(1);
-    const dashFrames = `${body.dashStartupFrames}/${body.dashActiveFrames}/${body.dashRecoveryFrames}f`;
-
-    this.statsSummary.innerHTML = `
-      <div class="stats-grid">
-        <div class="stat-item"><span>HP Máximo</span><strong>${body.maxHp}</strong></div>
-        <div class="stat-item"><span>Down Limit</span><strong>${body.downThreshold}</strong></div>
-        <div class="stat-item"><span>Velocidade</span><strong>${effSpeed} u/s</strong></div>
-        <div class="stat-item"><span>Impulso Pulo</span><strong>${effJump} u/s</strong></div>
-        <div class="stat-item"><span>Air Dash</span><strong>${effDash} u/s</strong></div>
-        <div class="stat-item"><span>Dash S/A/R</span><strong>${dashFrames}</strong></div>
-      </div>
-    `;
   }
 
   private populateSelect(

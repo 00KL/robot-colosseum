@@ -5,6 +5,7 @@ import { clamp } from '../sim/math';
 import type { ArenaSimulation } from '../sim/simulation';
 import type { RoboState } from '../sim/types';
 import { AssetLoader, type LoadedModels } from './assetLoader';
+import { GarageStage } from './garageStage';
 import { extractArticulatedRig, RoboAnimator, type ArticulatedRig } from './roboAnimator';
 import { createArenaTextures, type ArenaTextures } from './textures';
 import { VfxSystem } from './vfxSystem';
@@ -43,6 +44,7 @@ export class ArenaRenderer {
 
   private textures: ArenaTextures;
   private vfx: VfxSystem;
+  private garage: GarageStage;
   private animator = new RoboAnimator();
   private outerHoloRingInner: THREE.Mesh | null = null;
   private outerHoloRingOuter: THREE.Mesh | null = null;
@@ -105,6 +107,7 @@ export class ArenaRenderer {
 
     this.textures = createArenaTextures();
     this.vfx = new VfxSystem(this.scene);
+    this.garage = new GarageStage(canvas, assets, models);
 
     this.buildLights();
     this.buildBasicArena();
@@ -474,10 +477,22 @@ export class ArenaRenderer {
     }
   }
 
-  public render(sim: ArenaSimulation, orbitPreview: boolean): void {
+  public updateGaragePreview(loadout: Loadout, triggerSwapPulse: boolean): void {
+    this.garage.setLoadout(loadout, triggerSwapPulse);
+  }
+
+  public render(sim: ArenaSimulation, garageMode: boolean): void {
     const nowMs = performance.now();
     const renderDt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastRenderTimeMs) / 1000));
     this.lastRenderTimeMs = nowMs;
+    const timeSec = nowMs * 0.001;
+
+    this.garage.setActive(garageMode);
+    if (garageMode) {
+      this.garage.update(timeSec, renderDt);
+      this.renderer.render(this.garage.scene, this.garage.camera);
+      return;
+    }
 
     if (this.outerHoloRingInner) {
       this.outerHoloRingInner.rotation.z += RENDER.HOLO_RING_INNER_SPEED * renderDt;
@@ -488,7 +503,6 @@ export class ArenaRenderer {
 
     this.syncRobosForLoadout(sim);
 
-    const timeSec = nowMs * 0.001;
     this.updateRoboVisual(this.roboVisuals[0], sim.robos[0], sim.robos[1], sim.tickCount, timeSec, renderDt);
     this.updateRoboVisual(this.roboVisuals[1], sim.robos[1], sim.robos[0], sim.tickCount, timeSec, renderDt);
     this.syncGuns(sim);
@@ -498,13 +512,7 @@ export class ArenaRenderer {
     this.syncDashGhosts(sim);
     this.vfx.update(renderDt);
 
-    if (orbitPreview) {
-      const t = nowMs * 0.00035;
-      this.camera.position.set(Math.sin(t) * 18.5, 11.5, Math.cos(t) * 18.5);
-      this.camera.lookAt(0, 1.0, 0);
-    } else {
-      this.updateDynamicCamera(sim);
-    }
+    this.updateDynamicCamera(sim);
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -982,6 +990,7 @@ export class ArenaRenderer {
   private onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
+    this.garage.resize(window.innerWidth, window.innerHeight);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   };
 }

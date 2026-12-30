@@ -62,55 +62,77 @@
         <div class="hud-bottom">
           <div id="hud-input-status" class="hud-pill">Teclado ativo</div>
           <div class="hud-pill">
-            WASD/Setas: Mover | Espaço: Pulo/Dash | Shift: Air Dash | J: Gun | K: Bomb | L: Pod | Esc: Setup | R: Rematch
+            WASD/Setas: Mover | Espaço: Pulo/Dash | Shift: Air Dash | J: Gun | K: Bomb | L: Pod | Esc: Garagem | R: Rematch
           </div>
         </div>
       </div>
 
-      <div id="setup-overlay" class="overlay">
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <div class="kicker">GXCE01-INSPIRED 60Hz ARENA PROTOTYPE</div>
-              <h1>CUSTOM ARENA</h1>
+      <div id="setup-overlay" class="garage-overlay">
+        <div class="garage-stage-hud">
+          <div class="garage-brand">
+            <div class="kicker">GXCE01-INSPIRED 60Hz HOLOSSEUM GARAGE</div>
+            <h1>CUSTOM ARENA</h1>
+            <div class="garage-unit-badge">
+              <span id="garage-unit-name">SHINING FIGHTER</span>
+              <span class="unit-sep">//</span>
+              <span id="garage-paint-name">Factory Original</span>
             </div>
+          </div>
+          <div class="garage-orbit-hint">
+            Arraste no palco 3D para girar 360° &bull; Scroll para zoom
+          </div>
+        </div>
+
+        <aside class="garage-sidebar">
+          <div class="sidebar-header">
+            <h2>Garagem 3D (P1)</h2>
             <div id="gamepad-status" class="gamepad-badge">Gamepad: aguardando Xbox...</div>
           </div>
 
-          <div class="setup-grid">
-            <div class="setup-column">
-              <h2>Customização do Robo (P1)</h2>
+          <div class="sidebar-scroll">
+            <section class="garage-section">
               <div class="field-group">
-                <label for="sel-body">Body / Style</label>
+                <label for="sel-body">Body / Chassi</label>
                 <select id="sel-body"></select>
                 <div id="desc-body" class="field-desc"></div>
               </div>
               <div class="field-group">
-                <label for="sel-gun">Gun</label>
+                <label for="sel-gun">Gun (Arma Primária)</label>
                 <select id="sel-gun"></select>
                 <div id="desc-gun" class="field-desc"></div>
               </div>
               <div class="field-group">
-                <label for="sel-bomb">Bomb</label>
+                <label for="sel-bomb">Bomb (Balística / Área)</label>
                 <select id="sel-bomb"></select>
                 <div id="desc-bomb" class="field-desc"></div>
               </div>
               <div class="field-group">
-                <label for="sel-pod">Pod</label>
+                <label for="sel-pod">Pod (Drone Autônomo)</label>
                 <select id="sel-pod"></select>
                 <div id="desc-pod" class="field-desc"></div>
               </div>
               <div class="field-group">
-                <label for="sel-legs">Legs</label>
+                <label for="sel-legs">Legs (Propulsão &amp; Estabilidade)</label>
                 <select id="sel-legs"></select>
                 <div id="desc-legs" class="field-desc"></div>
               </div>
-            </div>
 
-            <div class="setup-column">
-              <h2>Oponente (CPU) & Controles</h2>
               <div class="field-group">
-                <label for="sel-cpu">Preset da IA</label>
+                <label>Esquema de Pintura</label>
+                <div id="paint-swatches" class="paint-swatches"></div>
+                <div id="desc-paint" class="field-desc"></div>
+              </div>
+            </section>
+
+            <section class="garage-section stats-card">
+              <div class="section-title">Atributos Comparativos</div>
+              <div id="stats-summary" class="stat-bars"></div>
+            </section>
+
+            <section class="garage-section">
+              <div class="section-title">Oponente (CPU) &amp; Controle</div>
+              <div class="field-group">
+                <label for="sel-cpu">Preset da IA (6 Arquétipos)</label>
                 <select id="sel-cpu"></select>
                 <div id="desc-cpu" class="field-desc"></div>
               </div>
@@ -122,25 +144,26 @@
                 <input id="range-deadzone" type="range" min="0.12" max="0.15" step="0.005" value="0.14" />
               </div>
 
-              <div class="stats-box" id="stats-summary"></div>
-
-              <div class="controls-box">
-                <div class="controls-title">Controles</div>
-                <div class="controls-row"><span>Mover</span><span>WASD / Setas / Stick Esq.</span></div>
-                <div class="controls-row"><span>Pulo (+Dash aéreo)</span><span>Espaço / Xbox A</span></div>
-                <div class="controls-row"><span>Air Dash</span><span>Shift / Xbox LB ou LT</span></div>
-                <div class="controls-row"><span>Gun (Homing)</span><span>J / Clique Esq. / Xbox X ou RT</span></div>
-                <div class="controls-row"><span>Bomb (Balística)</span><span>K / Clique Dir. / Xbox B ou RB</span></div>
-                <div class="controls-row"><span>Pod (Autônomo)</span><span>L / E / Xbox Y</span></div>
-              </div>
-            </div>
+              <details class="controls-details">
+                <summary>Referência de Controles (Teclado / Mouse / Xbox)</summary>
+                <div class="controls-box">
+                  <div class="controls-row"><span>Mover</span><span>WASD / Setas / Stick Esq.</span></div>
+                  <div class="controls-row"><span>Pulo (+Dash aéreo)</span><span>Espaço / Xbox A</span></div>
+                  <div class="controls-row"><span>Air Dash</span><span>Shift / Xbox LB ou LT</span></div>
+                  <div class="controls-row"><span>Gun (Homing)</span><span>J / Clique Esq. / Xbox X ou RT</span></div>
+                  <div class="controls-row"><span>Bomb (Balística)</span><span>K / Clique Dir. / Xbox B ou RB</span></div>
+                  <div class="controls-row"><span>Pod (Autônomo)</span><span>L / E / Xbox Y</span></div>
+                </div>
+              </details>
+            </section>
           </div>
 
-          <div class="panel-footer">
-            <button id="btn-start" class="btn-primary">INICIAR BATALHA (BASIC ARENA)</button>
-            <button id="btn-resume" class="btn-secondary hidden">CONTINUAR BATALHA</button>
+          <div class="sidebar-footer">
+            <button id="btn-randomize" class="btn-ghost" type="button">RANDOMIZAR</button>
+            <button id="btn-resume" class="btn-secondary hidden" type="button">CONTINUAR</button>
+            <button id="btn-start" class="btn-primary" type="button">INICIAR BATALHA</button>
           </div>
-        </div>
+        </aside>
       </div>
 
       <div id="result-overlay" class="overlay hidden">
@@ -149,8 +172,8 @@
           <h1 id="result-title">PLAYER 1 WINS</h1>
           <p id="result-subtitle" class="result-subtitle"></p>
           <div class="panel-footer">
-            <button id="btn-rematch" class="btn-primary">REVANCHE IMEDIATA (R)</button>
-            <button id="btn-back-setup" class="btn-secondary">VOLTAR AO SETUP</button>
+            <button id="btn-rematch" class="btn-primary" type="button">REVANCHE IMEDIATA (R)</button>
+            <button id="btn-back-setup" class="btn-secondary" type="button">VOLTAR À GARAGEM</button>
           </div>
         </div>
       </div>

@@ -22,6 +22,10 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
   - **6 Pods:** adicionados *Dolphin Pod* (avanço em quiques rítmicos), *Wall Barrier Pod* (cortina vertical de energia bloqueadora com dano de contato) e *Twin Flank Pod* (2 mini-pods simultâneos flanqueando).
   - **6 Legs:** adicionadas *Feather Legs* (menor gravidade de queda e maior aceleração aérea), *Stabilizer Legs* (menor recuo, menor landing lag e maior resistência a knockback) e *Booster Legs* (maior velocidade/duração de Air Dash e menor cooldown).
 - IA expandida para **6 presets de CPU** (*Strike Rival*, *Raider Blitz*, *Holosseum Ace*, *Iron Juggernaut*, *Sky Valkyrie*, *Phantom Trickster*) com evasão ativa de ondas `shockwave`, minas `geotrap` e barreiras `wall` (`src/sim/ai.ts`).
+- Garagem 3D interativa dedicada (`src/render/garageStage.ts`, `index.html`, `src/style.css`, `src/ui/hudController.ts`):
+  - Palco holográfico giratório com iluminação dramática de destaque, arraste do mouse 360° no canvas, zoom suave via scroll, retorno automático à rotação lenta quando ocioso e mini-pose + onda holográfica ao trocar peças ou pintura.
+  - Layout *split-screen* desobstruído com painel lateral translúcido para Body (6), Gun (6), Bomb (6), Pod (6), Legs (6), Pintura (5 swatches), Preset CPU (6) e Deadzone Xbox (`0.12–0.15`).
+  - Barras comparativas normalizadas (0–100%) de HP, Velocidade, Salto & Ar, Air Dash, Down Resistance e Poder de Fogo com destaque visual de variação (`+/-%`), persistência automática em `localStorage` e botão **Randomizar**.
 
 ## [0.1.0] - 2026-12-30
 

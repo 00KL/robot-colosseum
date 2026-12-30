@@ -64,12 +64,14 @@ async function bootstrap(): Promise<void> {
       mode = 'setup';
       resultShown = false;
       sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout);
+      renderer.updateGaragePreview(currentP1, false);
       hud.showSetup(false);
     },
     onDeadzoneChange: (value) => {
       input.setDeadzone(value);
     },
-    onPreviewLoadoutChange: (p1, cpu) => {
+    onPreviewLoadoutChange: (p1, cpu, triggerSwapPulse) => {
+      renderer.updateGaragePreview(p1, triggerSwapPulse);
       if (mode === 'setup') {
         currentP1 = { ...p1 };
         currentCpu = cpu;
@@ -78,6 +80,12 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  // Sync restored persisted loadout from localStorage into sim & 3D garage stage
+  currentP1 = hud.getSelectedLoadout();
+  currentCpu = hud.getSelectedCpu();
+  sim.reset(currentP1, CPU_PRESETS[currentCpu].loadout);
+  ai.reset(currentCpu);
+  renderer.updateGaragePreview(currentP1, false);
   hud.showSetup(false);
 
   // Fixed 60 Hz simulation accumulator decoupled from requestAnimationFrame
@@ -95,6 +103,7 @@ async function bootstrap(): Promise<void> {
     if (input.consumePausePressed()) {
       if (mode === 'playing') {
         mode = 'paused';
+        renderer.updateGaragePreview(hud.getSelectedLoadout(), false);
         hud.showSetup(true);
       } else if (mode === 'paused') {
         mode = 'playing';
@@ -137,11 +146,11 @@ async function bootstrap(): Promise<void> {
 
       hud.updateHud(sim);
     } else {
-      // Avoid stale backlog while paused or in setup
+      // Avoid stale backlog while paused or in garage
       accumulator = 0;
     }
 
-    renderer.render(sim, mode === 'setup');
+    renderer.render(sim, mode === 'setup' || mode === 'paused');
     requestAnimationFrame(frameLoop);
   };
 
